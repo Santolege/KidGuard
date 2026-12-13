@@ -59,12 +59,12 @@ namespace KidGuard
 
         public static Label Title(string t)
         {
-            return new Label { Text = t, Font = F(20, FontStyle.Bold), ForeColor = Text, AutoSize = true, Margin = new Padding(0, 0, 0, S(6)) };
+            return new Label { Text = t, UseMnemonic = false, Font = F(20, FontStyle.Bold), ForeColor = Text, AutoSize = true, Margin = new Padding(0, 0, 0, S(6)) };
         }
 
         public static Label H2(string t)
         {
-            return new Label { Text = t, Font = F(13, FontStyle.Bold), ForeColor = Text, AutoSize = true, Margin = new Padding(0, S(14), 0, S(6)) };
+            return new Label { Text = t, UseMnemonic = false, Font = F(13, FontStyle.Bold), ForeColor = Text, AutoSize = true, Margin = new Padding(0, S(14), 0, S(6)) };
         }
 
         public static Label Para(string t, int maxWidth, Color? color = null, float size = 11)
@@ -72,6 +72,7 @@ namespace KidGuard
             return new Label
             {
                 Text = t,
+                UseMnemonic = false,
                 Font = F(size),
                 ForeColor = color ?? Text,
                 AutoSize = true,
@@ -240,15 +241,15 @@ namespace KidGuard
         {
             switch (m)
             {
-                case AppMode.Blocked: return "⛔ Запрещено всегда";
-                case AppMode.Schedule: return "🕒 Только в игровое время";
-                default: return "✅ Разрешено всегда";
+                case AppMode.Blocked: return L.T("⛔ Always blocked", "⛔ Запрещено всегда");
+                case AppMode.Schedule: return L.T("🕒 Scheduled only", "🕒 Только в игровое время");
+                default: return L.T("✅ Always allowed", "✅ Разрешено всегда");
             }
         }
 
         public static string Site(SiteMode m)
         {
-            return m == SiteMode.Blocked ? "⛔ Заблокирован всегда" : "🕒 Только в игровое время";
+            return m == SiteMode.Blocked ? L.T("⛔ Always blocked", "⛔ Заблокирован всегда") : L.T("🕒 Scheduled only", "🕒 Только в игровое время");
         }
 
         public static Color ModeBack(AppMode m)

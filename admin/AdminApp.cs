@@ -72,15 +72,15 @@ namespace KidGuard
         {
             var dev = new ManagedDevice
             {
-                DeviceId = "demo-pc-1", Name = "Компьютер Миши", LanUrl = "http://192.168.1.42:18455",
+                DeviceId = "demo-pc-1", Name = L.T("Alex's PC", "Компьютер Миши"), LanUrl = "http://192.168.1.42:18455",
                 RelayUrl = "https://relay.kidguard.local", ClientId = "adm1", AuthToken = "tok", AesKey = E2ee.NewKeyBase64(),
                 Role = "superadmin", LastSync = DateTime.Now, LastTransport = "Wi-Fi / LAN"
             };
             var dev2 = new ManagedDevice
             {
-                DeviceId = "demo-pc-2", Name = "Ноутбук Ани", LanUrl = "http://192.168.1.55:18455",
+                DeviceId = "demo-pc-2", Name = L.T("Emma's Laptop", "Ноутбук Ани"), LanUrl = "http://192.168.1.55:18455",
                 RelayUrl = "https://relay.kidguard.local", ClientId = "adm2", AuthToken = "tok", AesKey = E2ee.NewKeyBase64(),
-                Role = "superadmin", LastSync = DateTime.Now.AddMinutes(-12), LastTransport = "Интернет"
+                Role = "superadmin", LastSync = DateTime.Now.AddMinutes(-12), LastTransport = L.T("Internet", "Интернет")
             };
             AdminStore.Save(new List<ManagedDevice> { dev, dev2 });
 
@@ -91,7 +91,7 @@ namespace KidGuard
                 paused = false, gameTimeNow = false, sitesAllowedNow = false, gamingSitesPackMode = 1,
                 wasdEnabled = true, wasdSensitivity = 1, detectAction = 0, detectedMode = 0, blockDoh = true, warnBeforeEnd = true,
                 relayUrl = dev.RelayUrl, lanPort = 18455,
-                controlledUsers = new List<string> { "Миша" },
+                controlledUsers = new List<string> { L.T("Alex", "Миша") },
                 apps = Catalog.Games.Take(6).Select(g => DtoMapper.ToDto(g.ToRule(AppMode.Schedule))).ToList(),
                 sites = new List<SiteRuleDto> { new SiteRuleDto { domain = "krunker.io", mode = 0, autoDetected = true } },
                 schedule = new List<TimeSlotDto>
@@ -135,7 +135,7 @@ namespace KidGuard
 
         public AdminMainForm()
         {
-            Text = "KidGuard Суперадминистратор — удалённое управление всеми ПК";
+            Text = L.T("KidGuard Super-Admin — Remote Management Console", "KidGuard Суперадминистратор — удалённое управление всеми ПК");
             Icon = Theme.AppIcon;
             Font = Theme.Base;
             BackColor = Theme.Bg;
@@ -152,31 +152,31 @@ namespace KidGuard
             {
                 Dock = DockStyle.Bottom, Height = Theme.S(32), BackColor = Color.FromArgb(232, 237, 245),
                 ForeColor = Theme.Text, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(Theme.S(14), 0, 0, 0),
-                Text = "Готово. Выберите компьютер слева или подключите новый по QR-коду."
+                Text = L.T("Ready. Select a PC on the left or pair a new one via QR code.", "Готово. Выберите компьютер слева или подключите новый по QR-коду.")
             };
             Controls.Add(rightPanel);
             Controls.Add(side);
             Controls.Add(statusBar);
 
             var sideTop = new FlowLayoutPanel { Dock = DockStyle.Top, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true };
-            sideTop.Controls.Add(new Label { Text = "🛡 Суперадмин", ForeColor = Color.White, Font = Theme.F(17, FontStyle.Bold), AutoSize = true });
-            sideTop.Controls.Add(new Label { Text = "Управление всеми ПК KidGuard", ForeColor = Color.FromArgb(165, 185, 210), Font = Theme.F(9.5f), AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(14)) });
+            sideTop.Controls.Add(new Label { Text = L.T("🛡 Super-Admin", "🛡 Суперадмин"), ForeColor = Color.White, Font = Theme.F(17, FontStyle.Bold), AutoSize = true });
+            sideTop.Controls.Add(new Label { Text = L.T("Manage all KidGuard PCs", "Управление всеми ПК KidGuard"), ForeColor = Color.FromArgb(165, 185, 210), Font = Theme.F(9.5f), AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(14)) });
 
-            Button bAdd = Theme.Success("➕  Подключить ПК (QR)");
+            Button bAdd = Theme.Success(L.T("➕  Pair PC (QR)", "➕  Подключить ПК (QR)"));
             bAdd.Width = Theme.S(260);
             bAdd.AutoSize = false;
             bAdd.Height = Theme.S(42);
             bAdd.Click += delegate { AddDevice(); };
             sideTop.Controls.Add(bAdd);
 
-            Button bSyncAll = Theme.Primary("🔄  Синхронизировать все");
+            Button bSyncAll = Theme.Primary(L.T("🔄  Sync all PCs", "🔄  Синхронизировать все"));
             bSyncAll.Width = Theme.S(260);
             bSyncAll.AutoSize = false;
             bSyncAll.Height = Theme.S(38);
             bSyncAll.Click += delegate { SyncAll(); };
             sideTop.Controls.Add(bSyncAll);
 
-            sideTop.Controls.Add(new Label { Text = "Подключённые компьютеры:", ForeColor = Color.FromArgb(190, 205, 225), Font = Theme.F(10), AutoSize = true, Margin = new Padding(0, Theme.S(10), 0, Theme.S(6)) });
+            sideTop.Controls.Add(new Label { Text = L.T("Connected PCs:", "Подключённые компьютеры:"), ForeColor = Color.FromArgb(190, 205, 225), Font = Theme.F(10), AutoSize = true, Margin = new Padding(0, Theme.S(10), 0, Theme.S(6)) });
 
             devList = new ListBox
             {
@@ -329,12 +329,12 @@ namespace KidGuard
             var topBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, Theme.S(8)) };
             topBar.Controls.Add(new Label
             {
-                Text = "💻  " + dev.Name + (dev.Role == "superadmin" ? "  [Суперадмин]" : "  [Родитель]"),
+                Text = "💻  " + dev.Name + (dev.Role == "superadmin" ? L.T("  [Super-Admin]", "  [Суперадмин]") : L.T("  [Parent]", "  [Родитель]")),
                 Font = Theme.F(18, FontStyle.Bold), ForeColor = Theme.Text, AutoSize = true, Margin = new Padding(0, Theme.S(4), Theme.S(18), 0)
             });
-            Button bSync = Theme.Primary("🔄  Синхронизировать сейчас");
+            Button bSync = Theme.Primary(L.T("🔄  Sync now", "🔄  Синхронизировать сейчас"));
             bSync.Click += delegate { SyncDevice(dev); };
-            Button bRemove = Theme.Secondary("Удалить из списка");
+            Button bRemove = Theme.Secondary(L.T("Remove from list", "Удалить из списка"));
             bRemove.Click += delegate
             {
                 if (!Theme.Ask(this, "Убрать «" + dev.Name + "» из списка суперадминистратора?")) return;
@@ -369,37 +369,42 @@ namespace KidGuard
         // ---------------- Вкладка 1: Обзор и быстрые действия
         TabPage BuildOverviewTab(ManagedDevice dev, RemoteStateDto st)
         {
-            var tp = new TabPage("🏠 Обзор");
+            var tp = new TabPage(L.T("🏠 Overview", "🏠 Обзор"));
             tp.BackColor = Theme.Bg;
             var col = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(Theme.S(14)) };
             tp.Controls.Add(col);
             const int W = 820;
 
             Color cardBg = st.paused ? Theme.OrangeBg : Theme.GreenBg;
-            string head = st.paused ? "⏸ Контроль на паузе до " + st.pauseUntil : "✅ Защита активна";
+            string head = st.paused ? L.T("⏸ Paused until ", "⏸ Контроль на паузе до ") + st.pauseUntil : L.T("✅ Protection active", "✅ Защита активна");
             var pRow = Theme.Row(); pRow.Dock = DockStyle.None;
-            Button p1 = Theme.Secondary("⏸ Пауза 1 ч"); p1.Click += delegate { SendCommand(dev, new Dictionary<string, object> { { "action", "pause" }, { "hours", 1 } }, "Пауза на 1 час"); };
-            Button p3 = Theme.Secondary("⏸ Пауза 3 ч"); p3.Click += delegate { SendCommand(dev, new Dictionary<string, object> { { "action", "pause" }, { "hours", 3 } }, "Пауза на 3 часа"); };
-            Button pr = Theme.Primary("▶ Возобновить"); pr.Click += delegate { SendCommand(dev, new Dictionary<string, object> { { "action", "pause" }, { "hours", 0 } }, "Контроль возобновлён"); };
+            Button p1 = Theme.Secondary(L.T("⏸ Pause 1h", "⏸ Пауза 1 ч")); p1.Click += delegate { SendCommand(dev, new Dictionary<string, object> { { "action", "pause" }, { "hours", 1 } }, "Пауза на 1 час"); };
+            Button p3 = Theme.Secondary(L.T("⏸ Pause 3h", "⏸ Пауза 3 ч")); p3.Click += delegate { SendCommand(dev, new Dictionary<string, object> { { "action", "pause" }, { "hours", 3 } }, "Пауза на 3 часа"); };
+            Button pr = Theme.Primary(L.T("▶ Resume", "▶ Возобновить")); pr.Click += delegate { SendCommand(dev, new Dictionary<string, object> { { "action", "pause" }, { "hours", 0 } }, "Контроль возобновлён"); };
             pRow.Controls.AddRange(new Control[] { p1, p3, pr });
+            string ovText = L.En
+                ? "Games now: " + (st.gameTimeNow ? "allowed by schedule" : "blocked") + "  |  Gaming sites now: " + (st.sitesAllowedNow ? "allowed" : "blocked") +
+                  "\nChild accounts: " + (st.controlledUsers.Count > 0 ? string.Join(", ", st.controlledUsers) : "none") +
+                  "\nConnection: " + dev.LastTransport + " (Wi-Fi: " + dev.LanUrl + (Util.Empty(dev.RelayUrl) ? "" : ", Internet: " + dev.RelayUrl) + ")"
+                : "Игры сейчас: " + (st.gameTimeNow ? "разрешены по расписанию" : "запрещены") +
+                  "  |  Игровые сайты сейчас: " + (st.sitesAllowedNow ? "разрешены" : "запрещены") +
+                  "\nУчётные записи ребёнка: " + (st.controlledUsers.Count > 0 ? string.Join(", ", st.controlledUsers) : "не выбраны") +
+                  "\nСвязь: " + dev.LastTransport + " (Wi-Fi: " + dev.LanUrl + (Util.Empty(dev.RelayUrl) ? "" : ", Интернет: " + dev.RelayUrl) + ")";
             col.Controls.Add(Theme.Card(cardBg, W,
                 new Label { Text = head, Font = Theme.F(15, FontStyle.Bold), AutoSize = true },
-                Theme.Para("Игры сейчас: " + (st.gameTimeNow ? "разрешены по расписанию" : "запрещены") +
-                           "  |  Игровые сайты сейчас: " + (st.sitesAllowedNow ? "разрешены" : "запрещены") +
-                           "\nУчётные записи ребёнка: " + (st.controlledUsers.Count > 0 ? string.Join(", ", st.controlledUsers) : "не выбраны") +
-                           "\nСвязь: " + dev.LastTransport + " (Wi-Fi: " + dev.LanUrl + (Util.Empty(dev.RelayUrl) ? "" : ", Интернет: " + dev.RelayUrl) + ")", W - 40, Theme.Muted),
+                Theme.Para(ovText, W - 40, Theme.Muted),
                 pRow));
 
             // Одна кнопка для базы игровых сайтов
             AppMode pm = (AppMode)st.gamingSitesPackMode;
             Color pkBg = pm == AppMode.Blocked ? Theme.RedBg : pm == AppMode.Schedule ? Theme.OrangeBg : Theme.GreenBg;
-            string pkHead = pm == AppMode.Blocked ? "⛔ База игровых сайтов (" + Catalog.TotalPackDomains() + "): ЗАПРЕЩЕНА ВСЕГДА"
-                          : pm == AppMode.Schedule ? "🕒 База игровых сайтов (" + Catalog.TotalPackDomains() + "): ПО РАСПИСАНИЮ"
-                          : "✅ База игровых сайтов (" + Catalog.TotalPackDomains() + "): РАЗРЕШЕНА";
+            string pkHead = pm == AppMode.Blocked ? L.T("⛔ Gaming websites pack (" + Catalog.TotalPackDomains() + "): ALWAYS BLOCKED", "⛔ База игровых сайтов (" + Catalog.TotalPackDomains() + "): ЗАПРЕЩЕНА ВСЕГДА")
+                          : pm == AppMode.Schedule ? L.T("🕒 Gaming websites pack (" + Catalog.TotalPackDomains() + "): BY SCHEDULE", "🕒 База игровых сайтов (" + Catalog.TotalPackDomains() + "): ПО РАСПИСАНИЮ")
+                          : L.T("✅ Gaming websites pack (" + Catalog.TotalPackDomains() + "): ALLOWED", "✅ База игровых сайтов (" + Catalog.TotalPackDomains() + "): РАЗРЕШЕНА");
             var pkRow = Theme.Row(); pkRow.Dock = DockStyle.None;
-            Button bBlk = Theme.Danger("⛔ Запретить все игровые сайты");
-            Button bSch = Theme.Secondary("🕒 По расписанию");
-            Button bAlw = Theme.Success("✅ Разрешить игровые сайты");
+            Button bBlk = Theme.Danger(L.T("⛔ Block all gaming sites", "⛔ Запретить все игровые сайты"));
+            Button bSch = Theme.Secondary(L.T("🕒 By schedule", "🕒 По расписанию"));
+            Button bAlw = Theme.Success(L.T("✅ Allow gaming sites", "✅ Разрешить игровые сайты"));
             bBlk.Click += delegate { SendCommand(dev, new Dictionary<string, object> { { "action", "set_pack" }, { "mode", 0 } }, "Игровые сайты запрещены"); };
             bSch.Click += delegate { SendCommand(dev, new Dictionary<string, object> { { "action", "set_pack" }, { "mode", 1 } }, "Игровые сайты: по расписанию"); };
             bAlw.Click += delegate { SendCommand(dev, new Dictionary<string, object> { { "action", "set_pack" }, { "mode", 2 } }, "Игровые сайты разрешены"); };
@@ -411,7 +416,7 @@ namespace KidGuard
         // ---------------- Вкладка 2: Программы и игры
         TabPage BuildAppsTab(ManagedDevice dev, RemoteStateDto st)
         {
-            var tp = new TabPage("🎮 Программы (" + st.apps.Count + ")");
+            var tp = new TabPage(L.T("🎮 Apps (", "🎮 Программы (") + st.apps.Count + ")");
             tp.BackColor = Theme.Bg;
             var bar = Theme.Row();
             Button bPop = Theme.Primary("⭐ Добавить популярные…");
@@ -471,7 +476,7 @@ namespace KidGuard
         // ---------------- Вкладка 3: Сайты и категории
         TabPage BuildSitesTab(ManagedDevice dev, RemoteStateDto st)
         {
-            var tp = new TabPage("🌐 Сайты");
+            var tp = new TabPage(L.T("🌐 Websites", "🌐 Сайты"));
             tp.BackColor = Theme.Bg;
             var top = Theme.Column(); top.Dock = DockStyle.Fill;
 
@@ -529,7 +534,7 @@ namespace KidGuard
         // ---------------- Вкладка 4: Расписание
         TabPage BuildScheduleTab(ManagedDevice dev, RemoteStateDto st)
         {
-            var tp = new TabPage("🕒 Расписание");
+            var tp = new TabPage(L.T("🕒 Schedule", "🕒 Расписание"));
             tp.BackColor = Theme.Bg;
             var bar = Theme.Row();
             Button bAlw = Theme.Primary("➕ Разрешить время");
@@ -581,7 +586,7 @@ namespace KidGuard
         // ---------------- Вкладка 5: Журнал
         TabPage BuildJournalTab(RemoteStateDto st)
         {
-            var tp = new TabPage("📋 Журнал");
+            var tp = new TabPage(L.T("📋 Event Log", "📋 Журнал"));
             tp.BackColor = Theme.Bg;
             var lv = Theme.List(new[] { "Когда", "Кто", "Событие" }, new[] { 150, 150, 560 });
             foreach (JournalDto j in st.journal) lv.Items.Add(new ListViewItem(new[] { j.time, j.user, j.text }));
@@ -592,7 +597,7 @@ namespace KidGuard
         // ---------------- Вкладка 6: Настройки Суперадминистратора
         TabPage BuildSettingsTab(ManagedDevice dev, RemoteStateDto st)
         {
-            var tp = new TabPage("⚙ Настройки");
+            var tp = new TabPage(L.T("⚙ Settings", "⚙ Настройки"));
             tp.BackColor = Theme.Bg;
             var col = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(Theme.S(14)) };
             tp.Controls.Add(col);

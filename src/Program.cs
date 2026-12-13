@@ -67,7 +67,7 @@ namespace KidGuard
             Check("Пн 00:30 — нет (вс не отмечено)", !ScheduleLogic.IsGameTime(c, mon.AddMinutes(30)));
             DateTime? nc = ScheduleLogic.NextChange(c, mon.AddHours(10));
             Check("Следующая смена — Пн 17:00", nc.HasValue && nc.Value == mon.AddHours(17));
-            Check("Текст дней: будни", ScheduleLogic.DaysText(0x1F) == "Будни (Пн–Пт)");
+            Check("Текст дней: будни", ScheduleLogic.DaysText(0x1F) == L.T("Weekdays (Mon–Fri)", "Будни (Пн–Пт)"));
 
             // --- домены
             Check("Домен из URL", Util.NormalizeDomain("https://www.Poki.com/ru/g/subway?x=1") == "poki.com");
@@ -177,10 +177,20 @@ namespace KidGuard
             cfg.Sites.Add(new SiteRule { Domain = "krunker.io", Mode = SiteMode.Blocked, AutoDetected = true, Added = DateTime.Now });
             ConfigStore.Write(cfg);
             Journal.Clear();
-            Journal.Write("Миша", "Закрыта программа «Roblox» (RobloxPlayerBeta.exe) — сейчас не игровое время");
-            Journal.Write("Миша", "Обнаружена игра «Rust» по клавишам WASD (D:\\Games\\Rust\\RustClient.exe). Игра закрыта и добавлена в запрещённые");
-            Journal.Write("Миша", "Обнаружена игра на сайте krunker.io (клавиши WASD). Вкладка закрыта, сайт заблокирован");
-            Journal.Write("—", "Попытка отключить защиту с неверным паролем");
+            if (L.En)
+            {
+                Journal.Write("Alex", "Closed \"Roblox\" (RobloxPlayerBeta.exe) — outside allowed play hours");
+                Journal.Write("Alex", "Detected game \"Rust\" via WASD keys (D:\\Games\\Rust\\RustClient.exe). Closed & blocked");
+                Journal.Write("Alex", "Detected browser game on krunker.io (WASD keys). Tab closed, domain blocked");
+                Journal.Write("—", "Attempt to disable protection with wrong password");
+            }
+            else
+            {
+                Journal.Write("Миша", "Закрыта программа «Roblox» (RobloxPlayerBeta.exe) — сейчас не игровое время");
+                Journal.Write("Миша", "Обнаружена игра «Rust» по клавишам WASD (D:\\Games\\Rust\\RustClient.exe). Игра закрыта и добавлена в запрещённые");
+                Journal.Write("Миша", "Обнаружена игра на сайте krunker.io (клавиши WASD). Вкладка закрыта, сайт заблокирован");
+                Journal.Write("—", "Попытка отключить защиту с неверным паролем");
+            }
 
             var main = new MainForm { StartPosition = FormStartPosition.Manual, Location = new Point(-5000, -5000), ShowInTaskbar = false };
             main.Show();

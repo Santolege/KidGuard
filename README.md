@@ -35,23 +35,23 @@
 <details open>
 <summary><b>Parent Dashboard & One-Click Gaming Sites Pack</b></summary>
 
-![Dashboard](docs/screenshots/home.png)
-![Gaming Sites](docs/screenshots/sites.png)
+![Dashboard](docs/screenshots/en/home.png)
+![Gaming Sites](docs/screenshots/en/sites.png)
 
 </details>
 
 <details open>
 <summary><b>Weekly Schedule (green = allowed, red = explicitly blocked)</b></summary>
 
-![Schedule](docs/screenshots/schedule.png)
+![Schedule](docs/screenshots/en/schedule.png)
 
 </details>
 
 <details>
 <summary><b>Remote Access (One-Time QR Code) & Windows Super-Admin Console</b></summary>
 
-![Remote Access](docs/screenshots/remote.png)
-![Super-Admin](docs/screenshots/admin.png)
+![Remote Access](docs/screenshots/en/remote.png)
+![Super-Admin](docs/screenshots/en/admin.png)
 
 </details>
 

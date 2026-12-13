@@ -12,6 +12,21 @@ using System.Xml.Serialization;
 
 namespace KidGuard
 {
+    // ------------------------------------------------------------------ Язык интерфейса (EN / RU)
+    public static class L
+    {
+        public static bool En
+        {
+            get
+            {
+                string env = Environment.GetEnvironmentVariable("KIDGUARD_LANG");
+                if (!string.IsNullOrEmpty(env)) return !env.StartsWith("ru", StringComparison.OrdinalIgnoreCase);
+                return !CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("ru", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        public static string T(string en, string ru) { return En ? en : ru; }
+    }
+
     // ------------------------------------------------------------------ Пути
     public static class Paths
     {
@@ -274,8 +289,8 @@ namespace KidGuard
     // ------------------------------------------------------------------ Расписание
     public static class ScheduleLogic
     {
-        public static readonly string[] DayShort = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" };
-        public static readonly string[] DayLong = { "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье" };
+        public static string[] DayShort { get { return L.En ? new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" } : new[] { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" }; } }
+        public static string[] DayLong { get { return L.En ? new[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" } : new[] { "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье" }; } }
 
         public static int DayIndex(DayOfWeek d) { return ((int)d + 6) % 7; }
 
@@ -328,45 +343,46 @@ namespace KidGuard
         {
             switch (t)
             {
-                case ScheduleTarget.AppsOnly: return "только игры";
-                case ScheduleTarget.SitesOnly: return "только сайты";
-                default: return "игры и сайты";
+                case ScheduleTarget.AppsOnly: return L.T("games only", "только игры");
+                case ScheduleTarget.SitesOnly: return L.T("sites only", "только сайты");
+                default: return L.T("games & sites", "игры и сайты");
             }
         }
 
         public static string ActionText(TimeSlot s)
         {
-            return (s.IsBlock ? "⛔ Запретить (" : "✅ Разрешить (") + TargetText(s.Target) + ")";
+            return (s.IsBlock ? L.T("⛔ Block (", "⛔ Запретить (") : L.T("✅ Allow (", "✅ Разрешить (")) + TargetText(s.Target) + ")";
         }
 
         public static string TimeText(int min) { return string.Format("{0:00}:{1:00}", (min / 60) % 24, min % 60); }
 
         public static string DaysText(int mask)
         {
-            if (mask == 0x7F) return "Каждый день";
-            if (mask == 0x1F) return "Будни (Пн–Пт)";
-            if (mask == 0x60) return "Выходные (Сб, Вс)";
+            if (mask == 0x7F) return L.T("Every day", "Каждый день");
+            if (mask == 0x1F) return L.T("Weekdays (Mon–Fri)", "Будни (Пн–Пт)");
+            if (mask == 0x60) return L.T("Weekends (Sat, Sun)", "Выходные (Сб, Вс)");
             var parts = new List<string>();
             for (int i = 0; i < 7; i++) if ((mask & (1 << i)) != 0) parts.Add(DayShort[i]);
-            return parts.Count == 0 ? "дни не выбраны" : string.Join(", ", parts);
+            return parts.Count == 0 ? L.T("no days", "дни не выбраны") : string.Join(", ", parts);
         }
 
         public static string TimeRange(TimeSlot s)
         {
-            if (s.FromMin == s.ToMin) return "весь день";
+            if (s.FromMin == s.ToMin) return L.T("all day", "весь день");
             string to = s.ToMin == 0 ? "24:00" : TimeText(s.ToMin);
-            return "с " + TimeText(s.FromMin) + " до " + to + (s.ToMin < s.FromMin && s.ToMin != 0 ? " (следующего дня)" : "");
+            return (L.En ? "" : "с ") + TimeText(s.FromMin) + (L.En ? " – " : " до ") + to +
+                   (s.ToMin < s.FromMin && s.ToMin != 0 ? L.T(" (next day)", " (следующего дня)") : "");
         }
 
         public static string SlotText(TimeSlot s)
         {
-            return (s.IsBlock ? "Запрет: " : "") + DaysText(s.DaysMask) + ", " + TimeRange(s) +
+            return (s.IsBlock ? L.T("Block: ", "Запрет: ") : "") + DaysText(s.DaysMask) + ", " + TimeRange(s) +
                    (s.Target == ScheduleTarget.Both ? "" : " (" + TargetText(s.Target) + ")");
         }
 
         public static string Summary(Config c)
         {
-            if (c.Schedule.Count == 0) return "игровое время не задано";
+            if (c.Schedule.Count == 0) return L.T("no schedule set", "игровое время не задано");
             return string.Join("; ", c.Schedule.Select(SlotText).ToArray());
         }
 
@@ -394,9 +410,9 @@ namespace KidGuard
         public static string WhenText(DateTime t, DateTime now)
         {
             string time = t.ToString("HH:mm");
-            if (t.Date == now.Date) return "сегодня в " + time;
-            if (t.Date == now.Date.AddDays(1)) return "завтра в " + time;
-            return DayLong[DayIndex(t.DayOfWeek)].ToLower() + " в " + time;
+            if (t.Date == now.Date) return L.T("today at ", "сегодня в ") + time;
+            if (t.Date == now.Date.AddDays(1)) return L.T("tomorrow at ", "завтра в ") + time;
+            return (L.En ? DayLong[DayIndex(t.DayOfWeek)] + " at " : DayLong[DayIndex(t.DayOfWeek)].ToLower() + " в ") + time;
         }
     }
 

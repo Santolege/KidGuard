@@ -35,23 +35,23 @@
 <details open>
 <summary><b>Главная панель родителя и управление базой игровых сайтов одной кнопкой</b></summary>
 
-![Главная](docs/screenshots/home.png)
-![Игровые сайты](docs/screenshots/sites.png)
+![Главная](docs/screenshots/ru/home.png)
+![Игровые сайты](docs/screenshots/ru/sites.png)
 
 </details>
 
 <details open>
 <summary><b>Расписание (зелёным — можно играть, красным — явный запрет)</b></summary>
 
-![Расписание](docs/screenshots/schedule.png)
+![Расписание](docs/screenshots/ru/schedule.png)
 
 </details>
 
 <details>
 <summary><b>Удалённый доступ (одноразовый QR-код) и панель Суперадминистратора (Windows)</b></summary>
 
-![Удалённый доступ](docs/screenshots/remote.png)
-![Суперадминистратор](docs/screenshots/admin.png)
+![Удалённый доступ](docs/screenshots/ru/remote.png)
+![Суперадминистратор](docs/screenshots/ru/admin.png)
 
 </details>
 
