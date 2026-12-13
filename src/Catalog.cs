@@ -36,12 +36,13 @@ namespace KidGuard
         public string Id;
         public string Name;
         public string NameEn;
+        public string NameUk;
         public string Description;
         public string[] Domains;
-        public string DisplayName { get { return L.En && !Util.Empty(NameEn) ? NameEn : Name; } }
-        public SiteCategory(string id, string name, string desc, string[] domains, string nameEn = null)
+        public string DisplayName { get { return L.En && !Util.Empty(NameEn) ? NameEn : (L.Uk && !Util.Empty(NameUk) ? NameUk : Name); } }
+        public SiteCategory(string id, string name, string desc, string[] domains, string nameEn = null, string nameUk = null)
         {
-            Id = id; Name = name; NameEn = nameEn; Description = desc; Domains = domains;
+            Id = id; Name = name; NameEn = nameEn; NameUk = nameUk; Description = desc; Domains = domains;
         }
     }
 
@@ -97,7 +98,7 @@ namespace KidGuard
                     "plays.org", "gamemonetize.com", "gamepix.com", "html5games.com", "softgames.com",
                     "spilgames.com", "yepi.com", "friv4school.com", "unblockedgames.gg", "unblockedgames66.com",
                     "unblockedgames76.com", "unblocked-games.s3.amazonaws.com", "classroom6x.gitlab.io"
-                }, "Browser & Flash Games (HTML5 / Flash)"),
+                }, "Browser & Flash Games (HTML5 / Flash)", "Браузерні та флеш-ігри (HTML5 / Flash)"),
 
             new SiteCategory("io_games", "Онлайн .io игры",
                 "Многопользовательские браузерные игры (Agar.io, Slither.io, Krunker, Bloxd, 1v1.lol и др.)",
@@ -111,7 +112,7 @@ namespace KidGuard
                     "venge.io", "deeeep.io", "mope.io", "starve.io", "lordz.io", "hole-io.com",
                     "sploop.io", "florr.io", "arras.io", "wings.io", "brutal.io", "littlebigsnake.com",
                     "gulper.io", "narrow.one", "deadshot.io", "repuls.io", "ev.io", "yohoho.io"
-                }, "Online .io Games"),
+                }, "Online .io Games", "Онлайн .io ігри"),
 
             new SiteCategory("online_games", "Крупные онлайн-игры",
                 "Официальные сайты Roblox, Minecraft, Fortnite, Valorant, Танки, Genshin Impact, Rust и др.",
@@ -128,7 +129,7 @@ namespace KidGuard
                     "innersloth.com", "osu.ppy.sh", "ppy.sh", "warframe.com", "pathofexile.com",
                     "escapefromtarkov.com", "brawlhalla.com", "deadbydaylight.com", "valheimgame.com",
                     "tlauncher.org", "tlauncher.ru"
-                }, "Major Online Games"),
+                }, "Major Online Games", "Великі онлайн-ігри"),
 
             new SiteCategory("stores", "Магазины игр, лаунчеры и моды",
                 "Steam, Epic Games Store, VK Play, Battle.net, EA, GOG, сайты модов (CurseForge, NexusMods)",
@@ -141,7 +142,7 @@ namespace KidGuard
                     "greenmangaming.com", "g2a.com", "kinguin.net", "instant-gaming.com", "eneba.com",
                     "plati.market", "gamejolt.com", "nexusmods.com", "curseforge.com", "modrinth.com",
                     "kanobu.ru", "stopgame.ru", "igromania.ru", "playground.ru"
-                }, "Game Stores, Launchers & Mods"),
+                }, "Game Stores, Launchers & Mods", "Магазини ігор, лаунчери та моди"),
 
             new SiteCategory("publishers", "Разработчики и издатели игр",
                 "Valve, Riot Games, Blizzard, Activision, Supercell, Nintendo, PlayStation, Xbox, Bethesda и др.",
@@ -155,7 +156,7 @@ namespace KidGuard
                     "klei.com", "bungie.net", "respawn.com", "crytek.com", "focus-entmt.com",
                     "thqnordic.com", "fromsoftware.jp", "larian.com", "team17.com", "ubisoft.ru",
                     "dev.epicgames.com"
-                }, "Game Developers & Publishers"),
+                }, "Game Developers & Publishers", "Розробники та видавці ігор"),
 
             new SiteCategory("cloud_stream", "Облачный гейминг и игровые стримы",
                 "Запуск игр в облаке без установки (GeForce NOW, now.gg, Boosteroid, VK Play Cloud) и Twitch",
@@ -164,7 +165,7 @@ namespace KidGuard
                     "now.gg", "play.geforcenow.com", "geforcenow.com", "boosteroid.com", "shadow.tech",
                     "cloudbase.gg", "luna.amazon.com", "cloud.vkplay.ru", "mtsfogplay.ru", "fogplay.mts.ru",
                     "gfn.ru", "gfn.am", "twitch.tv", "kick.com", "trovo.live"
-                }, "Cloud Gaming & Streaming"),
+                }, "Cloud Gaming & Streaming", "Хмарний геймінг та стріми"),
         };
 
         public static readonly string[] Sites = SiteCategories.SelectMany(c => c.Domains).Distinct().ToArray();

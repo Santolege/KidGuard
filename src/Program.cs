@@ -67,7 +67,7 @@ namespace KidGuard
             Check("Пн 00:30 — нет (вс не отмечено)", !ScheduleLogic.IsGameTime(c, mon.AddMinutes(30)));
             DateTime? nc = ScheduleLogic.NextChange(c, mon.AddHours(10));
             Check("Следующая смена — Пн 17:00", nc.HasValue && nc.Value == mon.AddHours(17));
-            Check("Текст дней: будни", ScheduleLogic.DaysText(0x1F) == L.T("Weekdays (Mon–Fri)", "Будни (Пн–Пт)"));
+            Check("Текст дней: будни", ScheduleLogic.DaysText(0x1F) == L.T("Weekdays (Mon–Fri)", "Будни (Пн–Пт)", "Будні (Пн–Пт)"));
 
             // --- домены
             Check("Домен из URL", Util.NormalizeDomain("https://www.Poki.com/ru/g/subway?x=1") == "poki.com");
@@ -183,6 +183,13 @@ namespace KidGuard
                 Journal.Write("Alex", "Detected game \"Rust\" via WASD keys (D:\\Games\\Rust\\RustClient.exe). Closed & blocked");
                 Journal.Write("Alex", "Detected browser game on krunker.io (WASD keys). Tab closed, domain blocked");
                 Journal.Write("—", "Attempt to disable protection with wrong password");
+            }
+            else if (L.Uk)
+            {
+                Journal.Write("Максим", "Закрито програму «Roblox» (RobloxPlayerBeta.exe) — зараз не ігровий час");
+                Journal.Write("Максим", "Виявлено гру «Rust» за клавішами WASD (D:\\Games\\Rust\\RustClient.exe). Гру закрито та заблоковано");
+                Journal.Write("Максим", "Виявлено браузерну гру на сайті krunker.io (клавіші WASD). Вкладку закрито, сайт заблоковано");
+                Journal.Write("—", "Спроба вимкнути захист з неправильним паролем");
             }
             else
             {

@@ -29,16 +29,17 @@ namespace KidGuard
 
             var col = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
             Controls.Add(col);
-            col.Controls.Add(Theme.Title(L.T("Remote Access (Phone & Super-Admin)", "Удалённый доступ (телефон и суперадминистратор)")));
+            col.Controls.Add(Theme.Title(L.T("Remote Access (Phone & Super-Admin)", "Удалённый доступ (телефон и суперадминистратор)", "Віддалений доступ (телефон і суперадміністратор)")));
             col.Controls.Add(Theme.Hint(L.T("Change any setting remotely from a parent's Android phone or a Windows Super-Admin PC. One-time pairing via QR code. Syncs over local Wi-Fi or the Internet (AES-256 E2EE).",
-                "Вы можете менять любые настройки этой программы с телефона родителя (Android) или с компьютера суперадминистратора (Windows). Подключение происходит один раз по одноразовому QR-коду. Синхронизация работает как по домашнему Wi-Fi, так и через интернет."), W));
+                "Вы можете менять любые настройки этой программы с телефона родителя (Android) или с компьютера суперадминистратора (Windows). Подключение происходит один раз по одноразовому QR-коду. Синхронизация работает как по домашнему Wi-Fi, так и через интернет.",
+                "Ви можете змінювати будь-які налаштування цієї програми з телефону батьків (Android) або з комп’ютера суперадміністратора (Windows). Підключення відбувається один раз за одноразовим QR-кодом. Синхронізація працює через домашній Wi-Fi та Інтернет."), W));
 
             // ---- Карточка 1: Генерация одноразового QR-кода
-            col.Controls.Add(Theme.H2(L.T("1. Pair a new device (one-time QR code)", "1. Подключить новое устройство (одноразовый QR-код)")));
+            col.Controls.Add(Theme.H2(L.T("1. Pair a new device (one-time QR code)", "1. Подключить новое устройство (одноразовый QR-код)", "1. Підключити новий пристрій (одноразовий QR-код)")));
             var btnRow = Theme.Row();
             btnRow.Dock = DockStyle.None;
-            Button bParent = Theme.Primary(L.T("📱  QR Code for Parent Phone (Android)", "📱  QR-код для телефона родителя (Android)"));
-            Button bSuper = Theme.Success(L.T("🛡  QR Code for Super-Admin (Windows)", "🛡  QR-код для суперадминистратора (Windows)"));
+            Button bParent = Theme.Primary(L.T("📱  QR Code for Parent Phone (Android)", "📱  QR-код для телефона родителя (Android)", "📱  QR-код для телефону батьків (Android)"));
+            Button bSuper = Theme.Success(L.T("🛡  QR Code for Super-Admin (Windows)", "🛡  QR-код для суперадминистратора (Windows)", "🛡  QR-код для суперадміністратора (Windows)"));
             bParent.Click += delegate { GenerateQr("parent"); };
             bSuper.Click += delegate { GenerateQr("superadmin"); };
             btnRow.Controls.Add(bParent);
@@ -69,7 +70,10 @@ namespace KidGuard
                                 "• Scan it in the KidGuard Android app or paste the code in KidGuardAdmin on Windows.",
                                 "Нажмите одну из кнопок выше, чтобы создать одноразовый QR-код.\n\n" +
                                 "• Код действует 15 минут и работает только один раз — после сканирования он сразу сгорает.\n" +
-                                "• Отсканируйте QR-код в приложении KidGuard на Android или в программе KidGuardAdmin на Windows."), 560, Theme.Muted, 10.5f);
+                                "• Отсканируйте QR-код в приложении KidGuard на Android или в программе KidGuardAdmin на Windows.",
+                                "Натисніть одну з кнопок вище, щоб створити одноразовий QR-код.\n\n" +
+                                "• Код діє 15 хвилин і працює лише один раз — після сканування одразу згорає.\n" +
+                                "• Відскануйте QR-код у додатку KidGuard на Android або вставте код у KidGuardAdmin на Windows."), 560, Theme.Muted, 10.5f);
             qrRight.Controls.Add(qrInfo);
             qrCodeText = new TextBox
             {
@@ -82,8 +86,8 @@ namespace KidGuard
             qrRight.Controls.Add(qrCodeText);
             var qrActions = Theme.Row();
             qrActions.Dock = DockStyle.None;
-            Button bCopy = Theme.Secondary(L.T("📋  Copy pairing code", "📋  Скопировать код"));
-            Button bSave = Theme.Secondary(L.T("💾  Save QR as PNG", "💾  Сохранить QR как PNG"));
+            Button bCopy = Theme.Secondary(L.T("📋  Copy pairing code", "📋  Скопировать код", "📋  Скопіювати код"));
+            Button bSave = Theme.Secondary(L.T("💾  Save QR as PNG", "💾  Сохранить QR как PNG", "💾  Зберегти QR як PNG"));
             bCopy.Click += delegate
             {
                 if (Util.Empty(lastPayload)) { Theme.Info(this, "Сначала создайте QR-код."); return; }
@@ -104,15 +108,15 @@ namespace KidGuard
             col.Controls.Add(qrPanel);
 
             // ---- Карточка 2: Подключённые устройства
-            col.Controls.Add(Theme.H2(L.T("2. Paired devices", "2. Подключённые устройства")));
-            clientsLv = Theme.List(L.En ? new[] { "Device", "Role", "Paired", "Last sync" } : new[] { "Устройство", "Права", "Подключено", "Последняя синхронизация" }, new[] { 260, 180, 190, 210 });
+            col.Controls.Add(Theme.H2(L.T("2. Paired devices", "2. Подключённые устройства", "2. Підключені пристрої")));
+            clientsLv = Theme.List(L.En ? new[] { "Device", "Role", "Paired", "Last sync" } : L.Uk ? new[] { "Пристрій", "Права", "Підключено", "Остання синхронізація" } : new[] { "Устройство", "Права", "Подключено", "Последняя синхронизация" }, new[] { 260, 180, 190, 210 });
             clientsLv.Dock = DockStyle.None;
             clientsLv.Size = new Size(Theme.S(W), Theme.S(165));
             col.Controls.Add(clientsLv);
             var cRow = Theme.Row();
             cRow.Dock = DockStyle.None;
-            Button bRefresh = Theme.Secondary(L.T("🔄  Refresh", "🔄  Обновить список"));
-            Button bRevoke = Theme.Danger(L.T("🚫  Revoke access", "🚫  Отключить выбранное устройство"));
+            Button bRefresh = Theme.Secondary(L.T("🔄  Refresh", "🔄  Обновить список", "🔄  Оновити список"));
+            Button bRevoke = Theme.Danger(L.T("🚫  Revoke access", "🚫  Отключить выбранное устройство", "🚫  Відключити вибраний пристрій"));
             bRefresh.Click += delegate { ReloadClients(); };
             bRevoke.Click += delegate { RevokeSelected(); };
             cRow.Controls.Add(bRefresh);
@@ -211,7 +215,7 @@ namespace KidGuard
                 clientsLv.Items.Add(it);
             }
             if (cfg.PairedClients.Count == 0)
-                clientsLv.Items.Add(new ListViewItem(new[] { L.T("No paired devices yet", "Пока нет подключённых устройств"), "", "", "" }) { ForeColor = Theme.Muted });
+                clientsLv.Items.Add(new ListViewItem(new[] { L.T("No paired devices yet", "Пока нет подключённых устройств", "Поки немає підключених пристроїв"), "", "", "" }) { ForeColor = Theme.Muted });
             clientsLv.EndUpdate();
             Theme.StretchLast(clientsLv);
         }

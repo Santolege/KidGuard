@@ -2,7 +2,7 @@
 
 # 🛡 KidGuard — Parental Control for Games & Gaming Websites
 
-🌐 **English** · **[Русский](README.ru.md)**
+🌐 **English** · **[Русский](README.ru.md)** · **[Українська](README.uk.md)**
 
 **Simple, tamper-resistant parental control for Windows that blocks games and gaming websites — with one-time QR remote control from Android and Windows.**
 
@@ -118,6 +118,7 @@ KidGuard/
 ├── relay/                # Zero-dependency Node.js Internet Relay server
 ├── docs/screenshots/     # UI screenshots
 ├── README.ru.md          # Russian documentation (Документация на русском)
+├── README.uk.md          # Ukrainian documentation (Документація українською)
 └── build.ps1             # Builds KidGuard.exe & KidGuardAdmin.exe without Visual Studio
 ```
 

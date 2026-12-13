@@ -18,7 +18,9 @@ namespace KidGuard
 
         public MainForm()
         {
-            Text = L.T("KidGuard Parental Control", "Родительский контроль KidGuard");
+            Config initCfg = ConfigStore.Read();
+            if (!Util.Empty(initCfg.Language)) L.Override = initCfg.Language;
+            Text = L.T("KidGuard Parental Control", "Родительский контроль KidGuard", "Батьківський контроль KidGuard");
             Icon = Theme.AppIcon;
             Font = Theme.Base;
             BackColor = Theme.Bg;
@@ -44,7 +46,7 @@ namespace KidGuard
             };
             var sub = new Label
             {
-                Text = L.T("Parental Control", "Родительский контроль"),
+                Text = L.T("Parental Control", "Родительский контроль", "Батьківський контроль"),
                 ForeColor = Color.FromArgb(160, 180, 205),
                 Font = Theme.F(10),
                 AutoSize = true,
@@ -53,17 +55,17 @@ namespace KidGuard
             flow.Controls.Add(logo);
             flow.Controls.Add(sub);
 
-            AddNav(flow, "home", L.T("🏠   Home", "🏠   Главная"));
-            AddNav(flow, "apps", L.T("🎮   Games & Apps", "🎮   Программы и игры"));
-            AddNav(flow, "sites", L.T("🌐   Websites", "🌐   Сайты"));
-            AddNav(flow, "schedule", L.T("🕒   Schedule", "🕒   Расписание"));
-            AddNav(flow, "remote", L.T("📱   Remote Access", "📱   Удалённый доступ"));
-            AddNav(flow, "journal", L.T("📋   Event Log", "📋   Журнал"));
-            AddNav(flow, "settings", L.T("⚙   Settings", "⚙   Настройки"));
+            AddNav(flow, "home", L.T("🏠   Home", "🏠   Главная", "🏠   Головна"));
+            AddNav(flow, "apps", L.T("🎮   Games & Apps", "🎮   Программы и игры", "🎮   Ігри та програми"));
+            AddNav(flow, "sites", L.T("🌐   Websites", "🌐   Сайты", "🌐   Сайти"));
+            AddNav(flow, "schedule", L.T("🕒   Schedule", "🕒   Расписание", "🕒   Розклад"));
+            AddNav(flow, "remote", L.T("📱   Remote Access", "📱   Удалённый доступ", "📱   Віддалений доступ"));
+            AddNav(flow, "journal", L.T("📋   Event Log", "📋   Журнал", "📋   Журнал"));
+            AddNav(flow, "settings", L.T("⚙   Settings", "⚙   Настройки", "⚙   Налаштування"));
 
             var ver = new Label
             {
-                Text = L.T("Version ", "Версия ") + Paths.Version,
+                Text = L.T("Version ", "Версия ", "Версія ") + Paths.Version,
                 ForeColor = Color.FromArgb(120, 140, 165),
                 Font = Theme.F(9),
                 AutoSize = true,
@@ -138,7 +140,7 @@ namespace KidGuard
 
             var col = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
             Controls.Add(col);
-            col.Controls.Add(Theme.Title(L.T("Home", "Главная")));
+            col.Controls.Add(Theme.Title(L.T("Home", "Главная", "Головна")));
 
             bool running = Paths.Demo || PipeClient.Send("PING", 1500) != null;
             bool paused = now < cfg.PauseUntil;
@@ -173,73 +175,75 @@ namespace KidGuard
             else
             {
                 col.Controls.Add(Theme.Card(Theme.GreenBg, W,
-                    new Label { Text = L.T("✅  Protection is active", "✅  Защита включена"), Font = Theme.F(16, FontStyle.Bold), ForeColor = Theme.Green, AutoSize = true },
-                    Theme.Para(L.T("KidGuard runs continuously and monitors games and gaming websites.", "Программа работает постоянно и следит за запуском игр и игровых сайтов."), W - 40)));
+                    new Label { Text = L.T("✅  Protection is active", "✅  Защита включена", "✅  Захист увімкнено"), Font = Theme.F(16, FontStyle.Bold), ForeColor = Theme.Green, AutoSize = true },
+                    Theme.Para(L.T("KidGuard runs continuously and monitors games and gaming websites.", "Программа работает постоянно и следит за запуском игр и игровых сайтов.", "Програма працює постійно та контролює запуск ігор і ігрових сайтів."), W - 40)));
             }
 
             // ---- сейчас
             bool gameTime = ScheduleLogic.IsGameTime(cfg, now);
             DateTime? change = ScheduleLogic.NextChange(cfg, now);
             string nowText;
-            if (cfg.Schedule.Count == 0) nowText = L.T("⛔  No play schedule set — scheduled games are blocked.", "⛔  Игровое время не задано — игры «по расписанию» сейчас запрещены всегда.");
-            else if (gameTime) nowText = L.T("🎮  Play time is active", "🎮  Сейчас игровое время") + (change.HasValue ? L.T(" — until ", " — до ") + ScheduleLogic.WhenText(change.Value, now) : "") + ".";
-            else nowText = L.T("⛔  Outside play hours.", "⛔  Сейчас не игровое время.") + (change.HasValue ? L.T(" Next play time: ", " Играть можно будет ") + ScheduleLogic.WhenText(change.Value, now) + "." : "");
+            if (cfg.Schedule.Count == 0) nowText = L.T("⛔  No play schedule set — scheduled games are blocked.", "⛔  Игровое время не задано — игры «по расписанию» сейчас запрещены всегда.", "⛔  Ігровий час не задано — ігри «за розкладом» зараз заборонені.");
+            else if (gameTime) nowText = L.T("🎮  Play time is active", "🎮  Сейчас игровое время", "🎮  Зараз ігровий час") + (change.HasValue ? L.T(" — until ", " — до ", " — до ") + ScheduleLogic.WhenText(change.Value, now) : "") + ".";
+            else nowText = L.T("⛔  Outside play hours.", "⛔  Сейчас не игровое время.", "⛔  Зараз не ігровий час.") + (change.HasValue ? L.T(" Next play time: ", " Играть можно будет ", " Грати можна буде ") + ScheduleLogic.WhenText(change.Value, now) + "." : "");
 
             var users = cfg.ControlledSids.Select(Util.UserName).ToList();
             int blocked = cfg.Apps.Count(a => a.Mode == AppMode.Blocked), sched = cfg.Apps.Count(a => a.Mode == AppMode.Schedule);
             string statsText = L.En
                 ? "Monitored: " + cfg.Apps.Count + " apps (always blocked: " + blocked + ", scheduled: " + sched + "), " + cfg.Sites.Count + " custom sites."
-                : "Под контролем: " + cfg.Apps.Count + " " + Util.Plural(cfg.Apps.Count, "программа", "программы", "программ") +
-                  " (запрещено всегда: " + blocked + ", по расписанию: " + sched + "), " +
-                  cfg.Sites.Count + " " + Util.Plural(cfg.Sites.Count, "сайт", "сайта", "сайтов") + ".";
+                : L.Uk
+                    ? "Під контролем: " + cfg.Apps.Count + " програм (заборонено завжди: " + blocked + ", за розкладом: " + sched + "), " + cfg.Sites.Count + " додаткових сайтів."
+                    : "Под контролем: " + cfg.Apps.Count + " " + Util.Plural(cfg.Apps.Count, "программа", "программы", "программ") +
+                      " (запрещено всегда: " + blocked + ", по расписанию: " + sched + "), " +
+                      cfg.Sites.Count + " " + Util.Plural(cfg.Sites.Count, "сайт", "сайта", "сайтов") + ".";
             var nowCard = Theme.Card(Color.White, W,
                 new Label { Text = nowText, Font = Theme.F(14, FontStyle.Bold), AutoSize = true, MaximumSize = new Size(Theme.S(W - 40), 0), Margin = new Padding(0, 0, 0, Theme.S(8)) },
-                Theme.Para(L.T("Schedule: ", "Расписание: ") + ScheduleLogic.Summary(cfg), W - 40, Theme.Muted),
+                Theme.Para(L.T("Schedule: ", "Расписание: ", "Розклад: ") + ScheduleLogic.Summary(cfg), W - 40, Theme.Muted),
                 Theme.Para(statsText, W - 40, Theme.Muted));
-            if (users.Count > 0) nowCard.Controls.Add(Theme.Para(L.T("Monitored child accounts: ", "Учётные записи ребёнка: ") + string.Join(", ", users), W - 40, Theme.Muted));
-            else nowCard.Controls.Add(Theme.Para(L.T("⚠ No child account selected — open Settings.", "⚠ Не выбрана ни одна учётная запись ребёнка — контроль не действует. Откройте «Настройки»."), W - 40, Theme.Red));
+            if (users.Count > 0) nowCard.Controls.Add(Theme.Para(L.T("Monitored child accounts: ", "Учётные записи ребёнка: ", "Облікові записи дитини: ") + string.Join(", ", users), W - 40, Theme.Muted));
+            else nowCard.Controls.Add(Theme.Para(L.T("⚠ No child account selected — open Settings.", "⚠ Не выбрана ни одна учётная запись ребёнка — контроль не действует. Откройте «Настройки».", "⚠ Не вибрано жодного облікового запису дитини — відкрийте «Налаштування»."), W - 40, Theme.Red));
             col.Controls.Add(nowCard);
 
             // ---- быстрое управление базой игровых сайтов (одной кнопкой)
             int packCount = Catalog.ActivePackDomains(cfg).Distinct().Count();
-            string packStatus = cfg.GamingSitesPackMode == AppMode.Blocked ? L.T("⛔ Gaming websites (" + packCount + ") are ALWAYS BLOCKED", "⛔ Игровые сайты (" + packCount + ") ЗАПРЕЩЕНЫ ВСЕГДА")
-                              : cfg.GamingSitesPackMode == AppMode.Schedule ? L.T("🕒 Gaming websites (" + packCount + ") follow SCHEDULE", "🕒 Игровые сайты (" + packCount + ") работают ПО РАСПИСАНИЮ")
-                              : L.T("✅ Gaming websites pack (" + packCount + ") is ALLOWED", "✅ База игровых сайтов (" + packCount + ") РАЗРЕШЕНА");
+            string packStatus = cfg.GamingSitesPackMode == AppMode.Blocked ? L.T("⛔ Gaming websites (" + packCount + ") are ALWAYS BLOCKED", "⛔ Игровые сайты (" + packCount + ") ЗАПРЕЩЕНЫ ВСЕГДА", "⛔ Ігрові сайти (" + packCount + ") ЗАБОРОНЕНІ ЗАВЖДИ")
+                              : cfg.GamingSitesPackMode == AppMode.Schedule ? L.T("🕒 Gaming websites (" + packCount + ") follow SCHEDULE", "🕒 Игровые сайты (" + packCount + ") работают ПО РАСПИСАНИЮ", "🕒 Ігрові сайти (" + packCount + ") працюють ЗА РОЗКЛАДОМ")
+                              : L.T("✅ Gaming websites pack (" + packCount + ") is ALLOWED", "✅ База игровых сайтов (" + packCount + ") РАЗРЕШЕНА", "✅ База ігрових сайтів (" + packCount + ") ДОЗВОЛЕНА");
             Color packBg = cfg.GamingSitesPackMode == AppMode.Blocked ? Theme.RedBg
                          : cfg.GamingSitesPackMode == AppMode.Schedule ? Theme.OrangeBg : Theme.GreenBg;
             var packRow = Theme.Row();
             packRow.Dock = DockStyle.None;
-            Button bpBlock = Theme.Danger(L.T("⛔  Block all gaming sites", "⛔  Запретить все игровые сайты"));
-            Button bpSched = Theme.Secondary(L.T("🕒  By schedule", "🕒  По расписанию"));
-            Button bpAllow = Theme.Success(L.T("✅  Allow gaming sites", "✅  Разрешить игровые сайты"));
+            Button bpBlock = Theme.Danger(L.T("⛔  Block all gaming sites", "⛔  Запретить все игровые сайты", "⛔  Заборонити всі ігрові сайти"));
+            Button bpSched = Theme.Secondary(L.T("🕒  By schedule", "🕒  По расписанию", "🕒  За розкладом"));
+            Button bpAllow = Theme.Success(L.T("✅  Allow gaming sites", "✅  Разрешить игровые сайты", "✅  Дозволити ігрові сайти"));
             bpBlock.Click += delegate { SetPack(main, AppMode.Blocked); };
             bpSched.Click += delegate { SetPack(main, AppMode.Schedule); };
             bpAllow.Click += delegate { SetPack(main, AppMode.Allowed); };
             packRow.Controls.AddRange(new Control[] { bpBlock, bpSched, bpAllow });
             col.Controls.Add(Theme.Card(packBg, W,
                 new Label { Text = packStatus, Font = Theme.F(13, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(6)) },
-                Theme.Para(L.T("Built-in database: browser & Flash games, .io games, online games, stores, publishers & cloud gaming.", "Встроенная база: браузерные и флеш-игры, .io-игры, онлайн-игры, магазины, издатели и облачный гейминг."), W - 40, Theme.Muted, 10f),
+                Theme.Para(L.T("Built-in database: browser & Flash games, .io games, online games, stores, publishers & cloud gaming.", "Встроенная база: браузерные и флеш-игры, .io-игры, онлайн-игры, магазины, издатели и облачный гейминг.", "Вбудована база: браузерні та флеш-ігри, .io-ігри, онлайн-ігри, магазини, видавці та хмарний геймінг."), W - 40, Theme.Muted, 10f),
                 packRow));
 
             // ---- быстрые действия
-            col.Controls.Add(Theme.H2(L.T("Quick actions", "Быстрые действия")));
+            col.Controls.Add(Theme.H2(L.T("Quick actions", "Быстрые действия", "Швидкі дії")));
             var row = Theme.Row();
             row.Dock = DockStyle.None;
             row.MaximumSize = new Size(Theme.S(W + 20), 0);
-            Button add = Theme.Primary(L.T("➕  Block a game", "➕  Запретить игру"));
+            Button add = Theme.Primary(L.T("➕  Block a game", "➕  Запретить игру", "➕  Заборонити гру"));
             add.Click += delegate { if (ProgramsPage.AddFromFile(this)) main.Navigate("apps"); };
-            Button sch = Theme.Secondary(L.T("🕒  Edit schedule", "🕒  Изменить расписание"));
+            Button sch = Theme.Secondary(L.T("🕒  Edit schedule", "🕒  Изменить расписание", "🕒  Змінити розклад"));
             sch.Click += delegate { main.Navigate("schedule"); };
-            Button p1 = Theme.Secondary(L.T("⏸  Pause 1 hour", "⏸  Пауза на 1 час"));
+            Button p1 = Theme.Secondary(L.T("⏸  Pause 1 hour", "⏸  Пауза на 1 час", "⏸  Пауза на 1 год"));
             p1.Click += delegate { Pause(main, 1); };
-            Button p3 = Theme.Secondary(L.T("⏸  Pause 3 hours", "⏸  Пауза на 3 часа"));
+            Button p3 = Theme.Secondary(L.T("⏸  Pause 3 hours", "⏸  Пауза на 3 часа", "⏸  Пауза на 3 год"));
             p3.Click += delegate { Pause(main, 3); };
             row.Controls.AddRange(new Control[] { add, sch, p1, p3 });
             col.Controls.Add(row);
 
             // ---- последние события
-            col.Controls.Add(Theme.H2(L.T("Recent events", "Последние события")));
-            var lv = Theme.List(L.En ? new[] { "When", "User", "Event" } : new[] { "Когда", "Кто", "Что произошло" }, new[] { 150, 130, 560 });
+            col.Controls.Add(Theme.H2(L.T("Recent events", "Последние события", "Останні події")));
+            var lv = Theme.List(L.En ? new[] { "When", "User", "Event" } : L.Uk ? new[] { "Коли", "Хто", "Що сталося" } : new[] { "Когда", "Кто", "Что произошло" }, new[] { 150, 130, 560 });
             lv.Dock = DockStyle.None;
             lv.Size = new Size(Theme.S(W), Theme.S(260));
             List<JournalEntry> entries = Journal.ReadLast(7);
@@ -463,9 +467,9 @@ namespace KidGuard
             // ---- Встроенная база игровых сайтов (одной кнопкой)
             var packRow = Theme.Row();
             packRow.Dock = DockStyle.None;
-            Button bpBlock = Theme.Danger(L.T("⛔  Block all gaming sites", "⛔  Запретить все игровые сайты"));
-            Button bpSched = Theme.Secondary(L.T("🕒  By schedule", "🕒  По расписанию"));
-            Button bpAllow = Theme.Success(L.T("✅  Allow all gaming sites", "✅  Разрешить все игровые сайты"));
+            Button bpBlock = Theme.Danger(L.T("⛔  Block all gaming sites", "⛔  Запретить все игровые сайты", "⛔  Заборонити всі ігрові сайти"));
+            Button bpSched = Theme.Secondary(L.T("🕒  By schedule", "🕒  По расписанию", "🕒  За розкладом"));
+            Button bpAllow = Theme.Success(L.T("✅  Allow all gaming sites", "✅  Разрешить все игровые сайты", "✅  Дозволити всі ігрові сайти"));
             bpBlock.Click += delegate { SetPackMode(AppMode.Blocked); };
             bpSched.Click += delegate { SetPackMode(AppMode.Schedule); };
             bpAllow.Click += delegate { SetPackMode(AppMode.Allowed); };
@@ -499,21 +503,21 @@ namespace KidGuard
             top.Controls.Add(packCard);
 
             var addRow = Theme.Row();
-            addRow.Controls.Add(new Label { Text = L.T("Custom site:", "Свой сайт:"), AutoSize = true, Margin = new Padding(0, Theme.S(8), Theme.S(6), 0) });
+            addRow.Controls.Add(new Label { Text = L.T("Custom site:", "Свой сайт:", "Свій сайт:"), AutoSize = true, Margin = new Padding(0, Theme.S(8), Theme.S(6), 0) });
             input = new TextBox { Width = Theme.S(280), Font = Theme.F(12), Margin = new Padding(0, Theme.S(3), Theme.S(10), 0) };
             mode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = Theme.S(240), Font = Theme.F(11), Margin = new Padding(0, Theme.S(4), Theme.S(10), 0) };
             mode.Items.Add(Texts.Site(SiteMode.Blocked));
             mode.Items.Add(Texts.Site(SiteMode.Schedule));
             mode.SelectedIndex = 0;
-            Button add = Theme.Primary(L.T("➕  Add website", "➕  Добавить сайт"));
+            Button add = Theme.Primary(L.T("➕  Add website", "➕  Добавить сайт", "➕  Додати сайт"));
             add.Click += delegate { AddSite(); };
             input.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; AddSite(); } };
             addRow.Controls.AddRange(new Control[] { input, mode, add });
 
             var bar = Theme.Row();
-            Button pop = Theme.Secondary(L.T("⭐  Pick individual sites…", "⭐  Выбрать отдельные сайты…"));
-            Button toggle = Theme.Secondary(L.T("🔁  Toggle mode", "🔁  Сменить режим"));
-            Button del = Theme.Secondary(L.T("🗑  Remove", "🗑  Удалить"));
+            Button pop = Theme.Secondary(L.T("⭐  Pick individual sites…", "⭐  Выбрать отдельные сайты…", "⭐  Обрати окремі сайти…"));
+            Button toggle = Theme.Secondary(L.T("🔁  Toggle mode", "🔁  Сменить режим", "🔁  Змінити режим"));
+            Button del = Theme.Secondary(L.T("🗑  Remove", "🗑  Удалить", "🗑  Видалити"));
             pop.Click += delegate { AddPopular(); };
             toggle.Click += delegate { Toggle(); };
             del.Click += delegate { Delete(); };
@@ -521,11 +525,12 @@ namespace KidGuard
             top.Controls.Add(addRow);
             top.Controls.Add(bar);
 
-            lv = Theme.List(L.En ? new[] { "Custom website", "Rule", "Added" } : new[] { "Дополнительный сайт", "Что разрешено", "Добавлен" }, new[] { 340, 280, 300 });
+            lv = Theme.List(L.En ? new[] { "Custom website", "Rule", "Added" } : L.Uk ? new[] { "Додатковий сайт", "Що дозволено", "Додано" } : new[] { "Дополнительный сайт", "Что разрешено", "Добавлен" }, new[] { 340, 280, 300 });
             lv.DoubleClick += delegate { Toggle(); };
-            Controls.Add(Theme.Page(L.T("Gaming Websites", "Игровые сайты"),
+            Controls.Add(Theme.Page(L.T("Gaming Websites", "Игровые сайты", "Ігрові сайти"),
                 L.T("Built-in database of " + Catalog.TotalPackDomains() + " gaming domains (browser, Flash, .io, online games, stores, publishers & cloud gaming) controlled with one click and by schedule. Add custom domains below.",
-                    "Встроенная база из " + Catalog.TotalPackDomains() + " игровых сайтов (браузерные, флеш, .io, онлайн-игры, магазины, издатели и облачный гейминг) управляется одной кнопкой и через расписание. Ниже можно добавить любые свои сайты."), top, lv));
+                    "Встроенная база из " + Catalog.TotalPackDomains() + " игровых сайтов (браузерные, флеш, .io, онлайн-игры, магазины, издатели и облачный гейминг) управляется одной кнопкой и через расписание. Ниже можно добавить любые свои сайты.",
+                    "Вбудована база з " + Catalog.TotalPackDomains() + " ігрових сайтів (браузерні, флеш, .io, онлайн-ігри, магазини, видавці та хмарний геймінг) керується однією кнопкою та через розклад. Нижче можна додати власні сайти."), top, lv));
             Reload();
         }
 
@@ -550,10 +555,10 @@ namespace KidGuard
             foreach (var kv in catChecks) kv.Value.Checked = !dis.Contains(kv.Key);
             int cnt = Catalog.ActivePackDomains(cfg).Distinct().Count();
             packTitle.Text = cfg.GamingSitesPackMode == AppMode.Blocked
-                ? L.T("⛔ Built-in gaming websites database (" + cnt + " domains): ALWAYS BLOCKED", "⛔ Встроенная база игровых сайтов (" + cnt + " доменов): ЗАПРЕЩЕНА ВСЕГДА")
+                ? L.T("⛔ Built-in gaming websites database (" + cnt + " domains): ALWAYS BLOCKED", "⛔ Встроенная база игровых сайтов (" + cnt + " доменов): ЗАПРЕЩЕНА ВСЕГДА", "⛔ Вбудована база ігрових сайтів (" + cnt + " доменів): ЗАБОРОНЕНА ЗАВЖДИ")
                 : cfg.GamingSitesPackMode == AppMode.Schedule
-                    ? L.T("🕒 Built-in gaming websites database (" + cnt + " domains): BY SCHEDULE", "🕒 Встроенная база игровых сайтов (" + cnt + " доменов): ПО РАСПИСАНИЮ")
-                    : L.T("✅ Built-in gaming websites database (" + cnt + " domains): ALLOWED (OFF)", "✅ Встроенная база игровых сайтов (" + cnt + " доменов): РАЗРЕШЕНА (отключена)");
+                    ? L.T("🕒 Built-in gaming websites database (" + cnt + " domains): BY SCHEDULE", "🕒 Встроенная база игровых сайтов (" + cnt + " доменов): ПО РАСПИСАНИЮ", "🕒 Вбудована база ігрових сайтів (" + cnt + " доменів): ЗА РОЗКЛАДОМ")
+                    : L.T("✅ Built-in gaming websites database (" + cnt + " domains): ALLOWED (OFF)", "✅ Встроенная база игровых сайтов (" + cnt + " доменов): РАЗРЕШЕНА (отключена)", "✅ Вбудована база ігрових сайтів (" + cnt + " доменів): ДОЗВОЛЕНА (вимкнена)");
             packCard.BackColor = cfg.GamingSitesPackMode == AppMode.Blocked ? Theme.RedBg
                                : cfg.GamingSitesPackMode == AppMode.Schedule ? Theme.OrangeBg : Theme.GreenBg;
             loadingCats = false;
@@ -570,7 +575,7 @@ namespace KidGuard
                 var it = new ListViewItem(new[]
                 {
                     s.Domain, Texts.Site(s.Mode),
-                    (s.Added == DateTime.MinValue ? "" : s.Added.ToString("dd.MM.yyyy")) + (s.AutoDetected ? L.T(" · auto-detected (WASD)", " · найден сам (по клавишам WASD)") : "")
+                    (s.Added == DateTime.MinValue ? "" : s.Added.ToString("dd.MM.yyyy")) + (s.AutoDetected ? L.T(" · auto-detected (WASD)", " · найден сам (по клавишам WASD)", " · знайдено автоматично (WASD)") : "")
                 });
                 it.Tag = s.Domain;
                 it.BackColor = s.Mode == SiteMode.Blocked ? Theme.RedBg : Theme.OrangeBg;
@@ -649,10 +654,10 @@ namespace KidGuard
         {
             BackColor = Theme.Bg;
             var bar = Theme.Row();
-            Button addAllow = Theme.Primary(L.T("➕  Allow play time", "➕  Разрешить игровое время"));
-            Button addBlock = Theme.Danger(L.T("⛔  Block by schedule", "⛔  Запретить по расписанию"));
-            Button edit = Theme.Secondary(L.T("✏  Edit", "✏  Изменить"));
-            Button del = Theme.Secondary(L.T("🗑  Remove", "🗑  Удалить"));
+            Button addAllow = Theme.Primary(L.T("➕  Allow play time", "➕  Разрешить игровое время", "➕  Дозволити ігровий час"));
+            Button addBlock = Theme.Danger(L.T("⛔  Block by schedule", "⛔  Запретить по расписанию", "⛔  Заборонити за розкладом"));
+            Button edit = Theme.Secondary(L.T("✏  Edit", "✏  Изменить", "✏  Змінити"));
+            Button del = Theme.Secondary(L.T("🗑  Remove", "🗑  Удалить", "🗑  Видалити"));
             addAllow.Click += delegate { Add(false); };
             addBlock.Click += delegate { Add(true); };
             edit.Click += delegate { Edit(); };
@@ -666,13 +671,13 @@ namespace KidGuard
             body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            lv = Theme.List(L.En ? new[] { "Action", "Days of week", "Time", "Duration" } : new[] { "Действие", "Дни недели", "Время", "Длительность" }, new[] { 250, 240, 250, 140 });
+            lv = Theme.List(L.En ? new[] { "Action", "Days of week", "Time", "Duration" } : L.Uk ? new[] { "Дія", "Дні тижня", "Час", "Тривалість" } : new[] { "Действие", "Дни недели", "Время", "Длительность" }, new[] { 250, 240, 250, 140 });
             lv.DoubleClick += delegate { Edit(); };
             body.Controls.Add(lv, 0, 0);
-            body.Controls.Add(Theme.H2(L.T("Weekly overview (green = allowed, red = blocked):", "Сетка недели (зелёным — можно играть, красным — запрещено):")), 0, 1);
+            body.Controls.Add(Theme.H2(L.T("Weekly overview (green = allowed, red = blocked):", "Сетка недели (зелёным — можно играть, красным — запрещено):", "Сітка тижня (зеленим — можна грати, червоним — заборонено):")), 0, 1);
             week = new WeekView { Dock = DockStyle.Fill, MinimumSize = new Size(0, Theme.S(240)) };
             body.Controls.Add(week, 0, 2);
-            warn = new CheckBox { Text = L.T("Warn child 5 minutes before play time ends", "Предупреждать ребёнка за 5 минут до конца игрового времени"), AutoSize = true, Margin = new Padding(0, Theme.S(8), 0, 0) };
+            warn = new CheckBox { Text = L.T("Warn child 5 minutes before play time ends", "Предупреждать ребёнка за 5 минут до конца игрового времени", "Попереджати дитину за 5 хвилин до кінця ігрового часу"), AutoSize = true, Margin = new Padding(0, Theme.S(8), 0, 0) };
             warn.CheckedChanged += delegate
             {
                 if (loading) return;
@@ -681,9 +686,10 @@ namespace KidGuard
             };
             body.Controls.Add(warn, 0, 3);
 
-            Controls.Add(Theme.Page(L.T("Schedule for Games & Gaming Sites", "Расписание для игр и игровых сайтов"),
+            Controls.Add(Theme.Page(L.T("Schedule for Games & Gaming Sites", "Расписание для игр и игровых сайтов", "Розклад для ігор та ігрових сайтів"),
                 L.T("Set both allowed play hours and explicit blocked windows (e.g. Mon–Tue 09:00–18:00 during school/homework). Explicit blocks always take priority.",
-                    "Вы можете задать часы, когда играть МОЖНО, и часы, когда игры и игровые сайты ЗАПРЕЩЕНЫ (например, Пн–Вт 09:00–18:00 во время учёбы). Явный запрет всегда главнее разрешения."), bar, body));
+                    "Вы можете задать часы, когда играть МОЖНО, и часы, когда игры и игровые сайты ЗАПРЕЩЕНЫ (например, Пн–Вт 09:00–18:00 во время учёбы). Явный запрет всегда главнее разрешения.",
+                    "Ви можете задати години, коли грати МОЖНА, та години, коли ігри й ігрові сайти ЗАБОРОНЕНІ (наприклад, Пн–Вт 09:00–18:00 під час навчання). Явна заборона завжди має пріоритет."), bar, body));
             Reload();
         }
 
@@ -701,7 +707,7 @@ namespace KidGuard
                 {
                     ScheduleLogic.ActionText(s),
                     ScheduleLogic.DaysText(s.DaysMask), ScheduleLogic.TimeRange(s),
-                    ((d / 60 > 0 ? d / 60 + L.T(" h ", " ч ") : "") + (d % 60 > 0 ? d % 60 + L.T(" min", " мин") : "")).Trim()
+                    ((d / 60 > 0 ? d / 60 + L.T(" h ", " ч ", " год ") : "") + (d % 60 > 0 ? d % 60 + L.T(" min", " мин", " хв") : "")).Trim()
                 });
                 it.Tag = i;
                 it.BackColor = s.IsBlock ? Theme.RedBg : Theme.GreenBg;
@@ -831,7 +837,7 @@ namespace KidGuard
                 using (var red = new Pen(Theme.Red, Theme.S(3)))
                     g.DrawLine(red, nx, ny, nx, ny + rowH);
                 using (var redB = new SolidBrush(Theme.Red))
-                    g.DrawString(L.T("now", "сейчас"), Theme.F(8.5f), redB, nx + 3, ny + rowH - Theme.S(4));
+                    g.DrawString(L.T("now", "сейчас", "зараз"), Theme.F(8.5f), redB, nx + 3, ny + rowH - Theme.S(4));
             }
         }
     }
@@ -843,8 +849,8 @@ namespace KidGuard
 
         public static string TimeText(DateTime t)
         {
-            if (t.Date == DateTime.Today) return L.T("today ", "сегодня ") + t.ToString("HH:mm");
-            if (t.Date == DateTime.Today.AddDays(-1)) return L.T("yesterday ", "вчера ") + t.ToString("HH:mm");
+            if (t.Date == DateTime.Today) return L.T("today ", "сегодня ", "сьогодні ") + t.ToString("HH:mm");
+            if (t.Date == DateTime.Today.AddDays(-1)) return L.T("yesterday ", "вчера ", "вчора ") + t.ToString("HH:mm");
             return t.ToString("dd.MM.yyyy HH:mm");
         }
 
@@ -905,7 +911,22 @@ namespace KidGuard
             Config cfg = ConfigStore.Read();
             var col = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
             Controls.Add(col);
-            col.Controls.Add(Theme.Title("Настройки"));
+            col.Controls.Add(Theme.Title(L.T("Settings", "Настройки", "Налаштування")));
+
+            // ---- язык интерфейса (EN / RU / UK)
+            col.Controls.Add(Theme.H2(L.T("🌐  Interface Language", "🌐  Язык интерфейса", "🌐  Мова інтерфейсу")));
+            var langBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = Theme.S(320), Font = Theme.Base, Margin = new Padding(0, 0, 0, Theme.S(8)) };
+            langBox.Items.AddRange(new object[] { "English (EN)", "Русский (RU)", "Українська (UK)" });
+            langBox.SelectedIndex = L.Code == "en" ? 0 : L.Code == "uk" ? 2 : 1;
+            langBox.SelectedIndexChanged += delegate
+            {
+                if (loading) return;
+                string code = langBox.SelectedIndex == 0 ? "en" : langBox.SelectedIndex == 2 ? "uk" : "ru";
+                L.Override = code;
+                ConfigStore.Update(c => c.Language = code);
+                Theme.Info(this, L.T("Language updated. Reopen KidGuard to refresh all menus.", "Язык изменён. Перезапустите окно KidGuard для обновления всех меню.", "Мову змінено. Перезапустіть вікно KidGuard для оновлення всіх меню."));
+            };
+            col.Controls.Add(langBox);
 
             // ---- пользователи
             col.Controls.Add(Theme.H2("👤  Учётные записи ребёнка"));

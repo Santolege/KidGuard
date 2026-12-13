@@ -241,15 +241,15 @@ namespace KidGuard
         {
             switch (m)
             {
-                case AppMode.Blocked: return L.T("⛔ Always blocked", "⛔ Запрещено всегда");
-                case AppMode.Schedule: return L.T("🕒 Scheduled only", "🕒 Только в игровое время");
-                default: return L.T("✅ Always allowed", "✅ Разрешено всегда");
+                case AppMode.Blocked: return L.T("⛔ Always blocked", "⛔ Запрещено всегда", "⛔ Заборонено завжди");
+                case AppMode.Schedule: return L.T("🕒 Scheduled only", "🕒 Только в игровое время", "🕒 Лише в ігровий час");
+                default: return L.T("✅ Always allowed", "✅ Разрешено всегда", "✅ Дозволено завжди");
             }
         }
 
         public static string Site(SiteMode m)
         {
-            return m == SiteMode.Blocked ? L.T("⛔ Always blocked", "⛔ Заблокирован всегда") : L.T("🕒 Scheduled only", "🕒 Только в игровое время");
+            return m == SiteMode.Blocked ? L.T("⛔ Always blocked", "⛔ Заблокирован всегда", "⛔ Заблоковано завжди") : L.T("🕒 Scheduled only", "🕒 Только в игровое время", "🕒 Лише в ігровий час");
         }
 
         public static Color ModeBack(AppMode m)
