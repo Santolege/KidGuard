@@ -244,10 +244,12 @@ function render(){
         <div class="muted">ПК: ${state.deviceName} · Связь: ${dev.via || '—'}</div>
         <div class="muted" style="margin:6px 0">Игры сейчас: <b>${state.gameTimeNow?'можно':'запрещены'}</b> · Игровые сайты: <b>${state.sitesAllowedNow?'можно':'запрещены'}</b></div>
         <div class="row" style="margin-top:10px">
+          <button class="btn btn-sm btn-success" onclick="viewScreen()">📸 Экран</button>
           <button class="btn btn-sm btn-sec" onclick="rpc({action:'pause',hours:1})">⏸ Пауза 1ч</button>
           <button class="btn btn-sm btn-sec" onclick="rpc({action:'pause',hours:3})">⏸ Пауза 3ч</button>
           <button class="btn btn-sm btn-primary" onclick="rpc({action:'pause',hours:0})">▶ Возобновить</button>
         </div>
+        <div id="shotbox" style="margin-top:10px"></div>
       </div>
       <div class="card ${pm===0?'red':pm===1?'orange':'green'}">
         <h3 style="margin:0 0 6px">${pm===0?'⛔ Все игровые сайты ЗАПРЕЩЕНЫ':pm===1?'🕒 Игровые сайты ПО РАСПИСАНИЮ':'✅ Игровые сайты РАЗРЕШЕНЫ'}</h3>
@@ -305,6 +307,23 @@ function render(){
     el.innerHTML = devSel + `<div class="card"><h3 style="margin-top:0">Журнал событий</h3>` +
       (state.journal.length ? state.journal.map(j=>`<div style="padding:8px 0;border-bottom:1px solid #eef1f6"><div class="muted">${j.time} · ${j.user}</div><div>${j.text}</div></div>`).join('') : '<p class="muted">Событий пока нет</p>') + `</div>`;
   }
+}
+
+async function viewScreen(){
+  const box = document.getElementById('shotbox');
+  if(box) box.innerHTML = '<div class="muted">Запрос скриншота…</div>';
+  try {
+    const dev = curDev(); if(!dev) return;
+    const enc = await e2eeEncrypt(JSON.stringify({action:'screenshot', clientId:dev.clientId, authToken:dev.authToken}), dev.key);
+    const wire = {clientId:dev.clientId, enc};
+    let env = null;
+    if(dev.lan){ try { env = await postJson(dev.lan.replace(/\/$/,'')+'/api/rpc', wire, 12000); } catch {} }
+    if((!env || !env.enc) && dev.relay){ env = await postJson(dev.relay.replace(/\/$/,'')+'/api/relay/'+encodeURIComponent(dev.deviceId)+'/request', wire, 24000); }
+    if(!env || !env.enc) throw new Error('Нет ответа');
+    const res = JSON.parse(await e2eeDecrypt(env.enc, dev.key));
+    if(!res.ok || !res.image) throw new Error(res.error || 'Не удалось получить скриншот');
+    if(box) box.innerHTML = `<div class="muted" style="margin-bottom:4px">📸 Экран (${res.time})</div><img src="data:image/jpeg;base64,${res.image}" style="width:100%;border-radius:10px;border:1px solid #cbd3df">`;
+  } catch(e){ if(box) box.innerHTML = '<div style="color:#c42b1c">'+e.message+'</div>'; }
 }
 
 async function cycleApp(i){ state.apps[i].mode = (state.apps[i].mode + 1) % 3; await rpc({action:'set_config', apps: state.apps}); }

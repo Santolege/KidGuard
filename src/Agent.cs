@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -65,7 +67,7 @@ namespace KidGuard
             IntPtr force = invoker.Handle;
             proc = HookProc;
             hook = Native.SetWindowsHookEx(13 /*WH_KEYBOARD_LL*/, proc, Marshal.GetHINSTANCE(typeof(AgentContext).Module), 0);
-            poll = new System.Threading.Timer(Poll, null, 1500, 2000);
+            poll = new System.Threading.Timer(Poll, null, 1000, 1000);
         }
 
         protected override void Dispose(bool disposing)
@@ -88,6 +90,11 @@ namespace KidGuard
                 int s;
                 if (p.Length > 2 && int.TryParse(p[2], out s)) sens = Math.Max(0, Math.Min(2, s));
                 if (p.Length > 3 && p[3].Length > 0) ShowToast(p[3]);
+                if (p.Length > 4 && p[4] == "1")
+                {
+                    string b64 = ScreenCapture.CaptureJpegBase64(1280, 65L);
+                    if (!string.IsNullOrEmpty(b64)) PipeClient.Send("SHOTDATA\t" + b64, 5000);
+                }
             }
             catch { }
             finally { Interlocked.Exchange(ref polling, 0); }
@@ -209,6 +216,58 @@ namespace KidGuard
             Native.keybd_event(0x57, 0, 0, IntPtr.Zero);       // W
             Native.keybd_event(0x57, 0, 2, IntPtr.Zero);
             Native.keybd_event(0x11, 0, 2, IntPtr.Zero);
+        }
+    }
+
+    public static class ScreenCapture
+    {
+        public static string CaptureJpegBase64(int maxWidth = 1280, long quality = 65L)
+        {
+            try
+            {
+                Rectangle bounds = Screen.PrimaryScreen.Bounds;
+                if (bounds.Width <= 0 || bounds.Height <= 0) return null;
+                using (var full = new Bitmap(bounds.Width, bounds.Height))
+                {
+                    using (Graphics g = Graphics.FromImage(full))
+                        g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
+
+                    Bitmap toSave = full;
+                    Bitmap resized = null;
+                    if (full.Width > maxWidth)
+                    {
+                        int h = (int)Math.Round(full.Height * (maxWidth / (double)full.Width));
+                        resized = new Bitmap(maxWidth, h);
+                        using (Graphics g = Graphics.FromImage(resized))
+                        {
+                            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                            g.DrawImage(full, 0, 0, maxWidth, h);
+                        }
+                        toSave = resized;
+                    }
+                    try
+                    {
+                        ImageCodecInfo jpg = null;
+                        foreach (ImageCodecInfo c in ImageCodecInfo.GetImageEncoders())
+                            if (c.MimeType == "image/jpeg") { jpg = c; break; }
+                        using (var ms = new MemoryStream())
+                        {
+                            if (jpg != null)
+                            {
+                                using (var ep = new EncoderParameters(1))
+                                {
+                                    ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
+                                    toSave.Save(ms, jpg, ep);
+                                }
+                            }
+                            else toSave.Save(ms, ImageFormat.Jpeg);
+                            return Convert.ToBase64String(ms.ToArray());
+                        }
+                    }
+                    finally { if (resized != null) resized.Dispose(); }
+                }
+            }
+            catch { return null; }
         }
     }
 

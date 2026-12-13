@@ -73,8 +73,21 @@ namespace KidGuard
         DateTime hostsChecked = DateTime.MinValue;
         bool warned;
         RemoteServerHost remote;
+        volatile bool shotPending;
+        string lastShotB64;
+        readonly ManualResetEventSlim shotReady = new ManualResetEventSlim(false);
 
         public GuardEngine(Action stopCallback) { this.stopCallback = stopCallback; }
+
+        public string RequestScreenshot(int timeoutMs = 8000)
+        {
+            lastShotB64 = null;
+            shotReady.Reset();
+            shotPending = true;
+            bool got = shotReady.Wait(timeoutMs);
+            shotPending = false;
+            return got ? lastShotB64 : null;
+        }
 
         public void Start()
         {
@@ -83,7 +96,7 @@ namespace KidGuard
             cfgStamp = ConfigStore.Stamp();
             if (!Paths.Demo) { Protection.EnsureSafeBoot(); Protection.EnsureAutoStart(); }
             Journal.Write("—", "Защита запущена");
-            remote = new RemoteServerHost(delegate { lock (sync) { cfgStamp = DateTime.MinValue; hostsSig = null; } });
+            remote = new RemoteServerHost(delegate { lock (sync) { cfgStamp = DateTime.MinValue; hostsSig = null; } }, () => RequestScreenshot(8000));
             remote.Start();
             var t1 = new Thread(MainLoop) { IsBackground = true, Name = "guard" };
             var t2 = new Thread(PipeLoop) { IsBackground = true, Name = "pipe" };
@@ -493,8 +506,17 @@ namespace KidGuard
                     Queue<string> q;
                     if (messages.TryGetValue(clientSession, out q) && q.Count > 0) msg = q.Dequeue();
                     bool wasd = cfg.WasdEnabled && !Paused;
-                    return "OK\t" + (wasd ? "1" : "0") + "\t" + cfg.WasdSensitivity + "\t" + Util.Clean(msg);
+                    string wantShot = shotPending ? "1" : "0";
+                    if (shotPending) shotPending = false;
+                    return "OK\t" + (wasd ? "1" : "0") + "\t" + cfg.WasdSensitivity + "\t" + Util.Clean(msg) + "\t" + wantShot;
                 }
+            }
+
+            if (cmd == "SHOTDATA" && p.Length >= 2)
+            {
+                lastShotB64 = p[1];
+                shotReady.Set();
+                return "OK";
             }
 
             if (cmd == "DETECT" && p.Length >= 4)

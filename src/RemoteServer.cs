@@ -18,15 +18,17 @@ namespace KidGuard
     public class RemoteServerHost
     {
         readonly Action onConfigChanged;
+        readonly Func<string> captureScreen;
         volatile bool running;
         TcpListener listener;
         int boundPort;
         Thread lanThread;
         Thread relayThread;
 
-        public RemoteServerHost(Action onConfigChanged)
+        public RemoteServerHost(Action onConfigChanged, Func<string> captureScreen = null)
         {
             this.onConfigChanged = onConfigChanged;
+            this.captureScreen = captureScreen;
         }
 
         public void Start()
@@ -352,6 +354,17 @@ namespace KidGuard
 
                 string action = cmd.ContainsKey("action") ? Convert.ToString(cmd["action"]) : "get_state";
                 bool isSuper = string.Equals(pc.Role, "superadmin", StringComparison.OrdinalIgnoreCase);
+
+                if (action == "screenshot")
+                {
+                    string b64 = null;
+                    if (captureScreen != null) { try { b64 = captureScreen(); } catch { } }
+                    if (Util.Empty(b64) && Environment.UserInteractive) b64 = ScreenCapture.CaptureJpegBase64(1280, 65L);
+                    string outShot = Util.Empty(b64)
+                        ? Json.Encode(new Dictionary<string, object> { { "ok", false }, { "error", L.T("Could not capture screen (child session may be locked or inactive).", "Не удалось сделать скриншот (возможно, экран заблокирован или ребёнок не вошёл в систему).", "Не вдалося зробити скріншот (можливо, екран заблоковано).") } })
+                        : Json.Encode(new Dictionary<string, object> { { "ok", true }, { "image", b64 }, { "time", DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss") } });
+                    return Json.Encode(new Dictionary<string, object> { { "ok", true }, { "enc", E2ee.Encrypt(outShot, pc.AesKey) } });
+                }
 
                 RemoteStateDto state = HandleAction(action, cmd, pc, isSuper, via);
                 string outJson = Json.Encode(state);

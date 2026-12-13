@@ -40,7 +40,7 @@ data class PairedDevice(
  */
 object SyncClient {
     private val jsonType = "application/json; charset=utf-8".toMediaType()
-    private val lanHttp = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).readTimeout(6, TimeUnit.SECONDS).build()
+    private val lanHttp = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).readTimeout(14, TimeUnit.SECONDS).build()
     private val relayHttp = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(24, TimeUnit.SECONDS).build()
 
     private fun post(http: OkHttpClient, url: String, body: JSONObject): JSONObject {

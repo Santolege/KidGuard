@@ -381,7 +381,8 @@ namespace KidGuard
             Button p1 = Theme.Secondary(L.T("⏸ Pause 1h", "⏸ Пауза 1 ч", "⏸ Пауза 1 год")); p1.Click += delegate { SendCommand(dev, new Dictionary<string, object> { { "action", "pause" }, { "hours", 1 } }, "Пауза на 1 час"); };
             Button p3 = Theme.Secondary(L.T("⏸ Pause 3h", "⏸ Пауза 3 ч", "⏸ Пауза 3 год")); p3.Click += delegate { SendCommand(dev, new Dictionary<string, object> { { "action", "pause" }, { "hours", 3 } }, "Пауза на 3 часа"); };
             Button pr = Theme.Primary(L.T("▶ Resume", "▶ Возобновить", "▶ Відновити")); pr.Click += delegate { SendCommand(dev, new Dictionary<string, object> { { "action", "pause" }, { "hours", 0 } }, "Контроль возобновлён"); };
-            pRow.Controls.AddRange(new Control[] { p1, p3, pr });
+            Button pShot = Theme.Success(L.T("📸 View Screen", "📸 Экран ребёнка", "📸 Екран дитини")); pShot.Click += delegate { ShowRemoteScreenshot(dev); };
+            pRow.Controls.AddRange(new Control[] { p1, p3, pr, pShot });
             string ovText = L.En
                 ? "Games now: " + (st.gameTimeNow ? "allowed by schedule" : "blocked") + "  |  Gaming sites now: " + (st.sitesAllowedNow ? "allowed" : "blocked") +
                   "\nChild accounts: " + (st.controlledUsers.Count > 0 ? string.Join(", ", st.controlledUsers) : "none") +
@@ -415,6 +416,43 @@ namespace KidGuard
             pkRow.Controls.AddRange(new Control[] { bBlk, bSch, bAlw });
             col.Controls.Add(Theme.Card(pkBg, W, new Label { Text = pkHead, Font = Theme.F(13, FontStyle.Bold), AutoSize = true }, pkRow));
             return tp;
+        }
+
+        void ShowRemoteScreenshot(ManagedDevice dev)
+        {
+            statusBar.Text = L.T("Capturing screen from ", "Запрос скриншота с ", "Запит скріншоту з ") + dev.Name + "…";
+            var t = new Thread(delegate()
+            {
+                string via, err;
+                var res = RemoteSyncClient.CallRaw(dev, new Dictionary<string, object> { { "action", "screenshot" } }, out via, out err);
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    if (res == null || !res.ContainsKey("ok") || !(bool)res["ok"] || !res.ContainsKey("image"))
+                    {
+                        string msg = res != null && res.ContainsKey("error") ? Convert.ToString(res["error"]) : err;
+                        statusBar.Text = "⚠ " + msg;
+                        Theme.Error(this, msg);
+                        return;
+                    }
+                    byte[] bytes = Convert.FromBase64String(Convert.ToString(res["image"]));
+                    string tm = res.ContainsKey("time") ? Convert.ToString(res["time"]) : DateTime.Now.ToString("HH:mm:ss");
+                    statusBar.Text = "✅ " + dev.Name + " · " + tm + " (" + via + ")";
+                    var frm = new Form
+                    {
+                        Text = "📸 " + dev.Name + " — " + tm,
+                        Icon = Theme.AppIcon,
+                        Size = new Size(Theme.S(1020), Theme.S(640)),
+                        StartPosition = FormStartPosition.CenterParent,
+                        BackColor = Color.Black
+                    };
+                    var pb = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom };
+                    using (var ms = new MemoryStream(bytes)) pb.Image = new Bitmap(ms);
+                    frm.Controls.Add(pb);
+                    frm.Show(this);
+                });
+            });
+            t.IsBackground = true;
+            t.Start();
         }
 
         // ---------------- Вкладка 2: Программы и игры

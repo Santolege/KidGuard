@@ -28,6 +28,7 @@ $adminSrc = @(
     (Join-Path $root 'src\RemoteProto.cs'),
     (Join-Path $root 'src\RemoteServer.cs'),
     (Join-Path $root 'src\Service.cs'),
+    (Join-Path $root 'src\Agent.cs'),
     (Join-Path $root 'src\UI.cs'),
     (Join-Path $root 'src\Pages.cs'),
     (Join-Path $root 'src\RemotePage.cs'),

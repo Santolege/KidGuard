@@ -399,6 +399,54 @@ namespace KidGuard
             };
         }
 
+        public static Dictionary<string, object> CallRaw(ManagedDevice dev, Dictionary<string, object> payload, out string transport, out string error)
+        {
+            transport = null;
+            error = null;
+            payload["clientId"] = dev.ClientId;
+            payload["authToken"] = dev.AuthToken;
+            string enc = E2ee.Encrypt(Json.Encode(payload), dev.AesKey);
+            string wire = Json.Encode(new Dictionary<string, object> { { "clientId", dev.ClientId }, { "enc", enc } });
+
+            string respJson = null;
+            if (!Util.Empty(dev.LanUrl))
+            {
+                try
+                {
+                    string raw = HttpPost(dev.LanUrl.TrimEnd('/') + "/api/rpc", wire, null, 12000);
+                    var env = Json.DecodeObj(raw);
+                    if (env.ContainsKey("enc") && env["enc"] != null)
+                    {
+                        respJson = E2ee.Decrypt(env["enc"].ToString(), dev.AesKey);
+                        transport = "Wi-Fi / LAN";
+                    }
+                    else if (env.ContainsKey("error")) error = env["error"].ToString();
+                }
+                catch { }
+            }
+            if (respJson == null && !Util.Empty(dev.RelayUrl))
+            {
+                try
+                {
+                    string raw = HttpPost(dev.RelayUrl.TrimEnd('/') + "/api/relay/" + Uri.EscapeDataString(dev.DeviceId) + "/request", wire, null, 24000);
+                    var env = Json.DecodeObj(raw);
+                    if (env.ContainsKey("enc") && env["enc"] != null)
+                    {
+                        respJson = E2ee.Decrypt(env["enc"].ToString(), dev.AesKey);
+                        transport = L.T("Internet", "Интернет", "Інтернет");
+                    }
+                    else if (env.ContainsKey("error")) error = env["error"].ToString();
+                }
+                catch (Exception ex) { error = "Internet: " + ex.Message; }
+            }
+            if (respJson == null)
+            {
+                if (Util.Empty(error)) error = L.T("PC unreachable.", "Компьютер недоступен.", "Комп’ютер недоступний.");
+                return null;
+            }
+            return Json.DecodeObj(respJson);
+        }
+
         /// <summary>Отправляет зашифрованную команду на детский ПК (LAN -> Интернет).</summary>
         public static RemoteStateDto Call(ManagedDevice dev, Dictionary<string, object> payload, out string transport, out string error)
         {
