@@ -14,12 +14,23 @@ namespace KidGuard
     {
         readonly Panel content;
         readonly Dictionary<string, Button> nav = new Dictionary<string, Button>();
+        RemoteServerHost fallbackRemote;
         public string Current;
 
         public MainForm()
         {
             Config initCfg = ConfigStore.Read();
             if (!Util.Empty(initCfg.Language)) L.Override = initCfg.Language;
+            if (!Paths.Demo && initCfg.RemoteEnabled)
+            {
+                if (Gui.IsAdmin()) Installer.EnsureFirewallRule(initCfg.LanPort);
+                if (!RemoteServerHost.IsLocalServerResponding(initCfg.LanPort))
+                {
+                    fallbackRemote = new RemoteServerHost(null);
+                    fallbackRemote.Start();
+                }
+            }
+            FormClosed += delegate { if (fallbackRemote != null) fallbackRemote.Stop(); };
             Text = L.T("KidGuard Parental Control", "Родительский контроль KidGuard", "Батьківський контроль KidGuard");
             Icon = Theme.AppIcon;
             Font = Theme.Base;

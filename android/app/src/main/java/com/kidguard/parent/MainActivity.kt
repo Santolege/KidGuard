@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
             })
             addView(Button(this@MainActivity).apply { text = "🔄"; setOnClickListener { syncNow() } })
             addView(Button(this@MainActivity).apply { text = "📷 QR"; setOnClickListener { openQrScanner() } })
+            addView(Button(this@MainActivity).apply { text = "📋"; setOnClickListener { showPasteDialog() } })
         }
         statusText = TextView(this).apply { setPadding(32, 18, 32, 12); textSize = 14f; setTextColor(Color.parseColor("#606874")) }
         val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
@@ -114,16 +115,33 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showPasteDialog() {
+        val input = EditText(this).apply { hint = "{\"v\":1,...}"; minLines = 3 }
+        AlertDialog.Builder(this)
+            .setTitle("Paste Pairing Code")
+            .setView(input)
+            .setPositiveButton("Connect") { _, _ ->
+                val raw = input.text.toString().trim()
+                if (raw.isNotEmpty()) pairWithQr(raw)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun renderUnpaired() {
         content.removeAllViews()
-        statusText.text = "Компьютер ребёнка ещё не подключён"
+        statusText.text = "Child PC not paired yet"
         content.addView(TextView(this).apply {
-            text = "Откройте KidGuard на компьютере ребёнка → «Удалённый доступ» → «QR-код для телефона родителя» и нажмите кнопку ниже."
+            text = "Open KidGuard on the child's PC → Remote Access → QR Code for Parent Phone (Android), then scan or paste the one-time code below."
             textSize = 16f; setPadding(0, 16, 0, 24)
         })
         content.addView(Button(this).apply {
-            text = "📷 Сканировать одноразовый QR-код"
+            text = "📷 Scan One-Time QR Code"
             setOnClickListener { openQrScanner() }
+        })
+        content.addView(Button(this).apply {
+            text = "📋 Paste Pairing Code"
+            setOnClickListener { showPasteDialog() }
         })
     }
 

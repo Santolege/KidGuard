@@ -285,6 +285,17 @@ namespace KidGuard
             Directory.SetAccessControl(Paths.DataDir, ds);
         }
 
+        public static void EnsureFirewallRule(int port)
+        {
+            try
+            {
+                string netsh = Path.Combine(Environment.SystemDirectory, "netsh.exe");
+                Run(netsh, "advfirewall firewall delete rule name=\"KidGuard Remote\"");
+                Run(netsh, "advfirewall firewall add rule name=\"KidGuard Remote\" dir=in action=allow protocol=TCP profile=any localport=" + port);
+            }
+            catch { }
+        }
+
         public static void Install(Config cfg, Action<string> progress)
         {
             progress("Копирование файлов программы…");
@@ -309,9 +320,7 @@ namespace KidGuard
             ConfigStore.Write(cfg);
 
             progress("Настройка сетевого доступа по Wi-Fi…");
-            string netsh = Path.Combine(Environment.SystemDirectory, "netsh.exe");
-            Run(netsh, "advfirewall firewall delete rule name=\"KidGuard Remote\"");
-            Run(netsh, "advfirewall firewall add rule name=\"KidGuard Remote\" dir=in action=allow protocol=TCP localport=" + cfg.LanPort);
+            EnsureFirewallRule(cfg.LanPort);
 
             progress("Регистрация службы защиты…");
             string sc = Path.Combine(Environment.SystemDirectory, "sc.exe");

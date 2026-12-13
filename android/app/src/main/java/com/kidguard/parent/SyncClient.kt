@@ -40,8 +40,8 @@ data class PairedDevice(
  */
 object SyncClient {
     private val jsonType = "application/json; charset=utf-8".toMediaType()
-    private val lanHttp = OkHttpClient.Builder().connectTimeout(2500, TimeUnit.MILLISECONDS).readTimeout(3500, TimeUnit.MILLISECONDS).build()
-    private val relayHttp = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(24, TimeUnit.SECONDS).build()
+    private val lanHttp = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).readTimeout(6, TimeUnit.SECONDS).build()
+    private val relayHttp = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(24, TimeUnit.SECONDS).build()
 
     private fun post(http: OkHttpClient, url: String, body: JSONObject): JSONObject {
         val req = Request.Builder().url(url).post(body.toString().toRequestBody(jsonType)).build()
@@ -70,16 +70,28 @@ object SyncClient {
 
         var env: JSONObject? = null
         var via = ""
+        val errs = mutableListOf<String>()
         if (lan.isNotBlank()) {
-            try { env = post(lanHttp, lan.trimEnd('/') + "/api/rpc", wire); via = "Wi-Fi / LAN" } catch (_: Exception) {}
+            try {
+                val r = post(lanHttp, lan.trimEnd('/') + "/api/rpc", wire)
+                if (r.has("enc")) { env = r; via = "Wi-Fi / LAN" }
+                else errs.add("Wi-Fi ($lan): ${r.optString("error", "no response")}")
+            } catch (e: Exception) {
+                errs.add("Wi-Fi ($lan): ${e.message}")
+            }
         }
         if ((env == null || !env.has("enc")) && relay.isNotBlank()) {
-            val url = relay.trimEnd('/') + "/api/relay/" + URLEncoder.encode(devId, "UTF-8") + "/request"
-            env = post(relayHttp, url, wire)
-            via = "Интернет"
+            try {
+                val url = relay.trimEnd('/') + "/api/relay/" + URLEncoder.encode(devId, "UTF-8") + "/request"
+                val r = post(relayHttp, url, wire)
+                if (r.has("enc")) { env = r; via = "Internet" }
+                else errs.add("Internet ($relay): ${r.optString("error", "no response")}")
+            } catch (e: Exception) {
+                errs.add("Internet ($relay): ${e.message}")
+            }
         }
         if (env == null || !env.has("enc")) {
-            throw RuntimeException(env?.optString("error", "")?.ifBlank { null } ?: "Не удалось связаться с компьютером по Wi-Fi или интернету")
+            throw RuntimeException(if (errs.isNotEmpty()) errs.joinToString("\n") else "Could not reach child PC via Wi-Fi or Internet")
         }
         val res = JSONObject(Crypto.decrypt(env.getString("enc"), key))
         if (!res.optBoolean("ok", false)) throw RuntimeException(res.optString("error", "QR-код отклонён"))

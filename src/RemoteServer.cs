@@ -45,9 +45,26 @@ namespace KidGuard
             try { if (listener != null) listener.Stop(); } catch { }
         }
 
+        public static bool IsLocalServerResponding(int port)
+        {
+            try
+            {
+                var req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + port + "/api/ping");
+                req.Timeout = 1000;
+                using (var resp = (HttpWebResponse)req.GetResponse()) return resp.StatusCode == HttpStatusCode.OK;
+            }
+            catch { return false; }
+        }
+
         // ============================================================ LAN HTTP (Wi-Fi)
         void LanLoop()
         {
+            try
+            {
+                ServicePointManager.Expect100Continue = false;
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+            }
+            catch { }
             while (running)
             {
                 try
@@ -56,7 +73,7 @@ namespace KidGuard
                     if (!cfg.RemoteEnabled)
                     {
                         if (listener != null) { try { listener.Stop(); } catch { } listener = null; }
-                        Thread.Sleep(2000);
+                        Thread.Sleep(1500);
                         continue;
                     }
                     if (listener == null || boundPort != cfg.LanPort)
@@ -66,6 +83,7 @@ namespace KidGuard
                         listener = new TcpListener(IPAddress.Any, boundPort);
                         listener.Start();
                     }
+                    if (!listener.Pending()) { Thread.Sleep(60); continue; }
                     TcpClient client = listener.AcceptTcpClient();
                     ThreadPool.QueueUserWorkItem(delegate { HandleHttp(client); });
                 }
@@ -150,14 +168,23 @@ namespace KidGuard
                     if (parts.Length < 2) return false;
                     method = parts[0].ToUpperInvariant();
                     path = parts[1];
+                    bool expect100 = false;
                     foreach (string l in lines)
                     {
                         if (l.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
                             int.TryParse(l.Substring(15).Trim(), out contentLen);
+                        if (l.StartsWith("Expect:", StringComparison.OrdinalIgnoreCase) && l.IndexOf("100-continue", StringComparison.OrdinalIgnoreCase) >= 0)
+                            expect100 = true;
                     }
                     if (contentLen < 0 || contentLen > 4 * 1024 * 1024) return false;
                     int bodyStart = headerEnd + 4;
                     int have = arr.Length - bodyStart;
+                    if (expect100 && have < contentLen)
+                    {
+                        byte[] cont = Encoding.ASCII.GetBytes("HTTP/1.1 100 Continue\r\n\r\n");
+                        ns.Write(cont, 0, cont.Length);
+                        ns.Flush();
+                    }
                     var bodyMs = new MemoryStream();
                     if (have > 0) bodyMs.Write(arr, bodyStart, Math.Min(have, contentLen));
                     while (bodyMs.Length < contentLen)

@@ -139,8 +139,9 @@ namespace KidGuard
     /// <summary>Поиск локального IPv4 адреса компьютера в домашней Wi-Fi/LAN сети.</summary>
     public static class LanHelper
     {
-        public static string GetPrimaryLanIp()
+        public static List<string> GetAllLanIps()
         {
+            var result = new List<string>();
             try
             {
                 foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
@@ -149,21 +150,25 @@ namespace KidGuard
                     if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
                         ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
                     string desc = (ni.Description ?? "").ToLowerInvariant();
-                    if (desc.Contains("virtual") || desc.Contains("vmware") || desc.Contains("vbox") || desc.Contains("hyper-v")) continue;
+                    if (desc.Contains("virtual") || desc.Contains("vmware") || desc.Contains("vbox") || desc.Contains("hyper-v") || desc.Contains("bluetooth")) continue;
                     var ipProps = ni.GetIPProperties();
-                    if (ipProps.GatewayAddresses.Count == 0) continue;
+                    bool hasGw = ipProps.GatewayAddresses.Count > 0;
                     foreach (UnicastIPAddressInformation ua in ipProps.UnicastAddresses)
                     {
-                        if (ua.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ua.Address))
-                            return ua.Address.ToString();
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ua.Address)) continue;
+                        string ip = ua.Address.ToString();
+                        if (ip.StartsWith("169.254.")) continue;
+                        if (hasGw) result.Insert(0, ip); else result.Add(ip);
                     }
                 }
-                foreach (IPAddress ip in Dns.GetHostAddresses(Dns.GetHostName()))
-                    if (ip.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ip)) return ip.ToString();
             }
             catch { }
-            return "127.0.0.1";
+            result = result.Distinct().ToList();
+            if (result.Count == 0) result.Add("127.0.0.1");
+            return result;
         }
+
+        public static string GetPrimaryLanIp() { return GetAllLanIps()[0]; }
     }
 
     /// <summary>Подключённый детский компьютер (хранится в клиенте суперадминистратора).</summary>
@@ -284,6 +289,16 @@ namespace KidGuard
     /// <summary>Клиент синхронизации по запросу: сначала пробует местный Wi-Fi (LAN), при недоступности — Интернет-релей с E2EE.</summary>
     public static class RemoteSyncClient
     {
+        static RemoteSyncClient()
+        {
+            try
+            {
+                ServicePointManager.Expect100Continue = false;
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls; // TLS 1.2
+            }
+            catch { }
+        }
+
         static string HttpPost(string url, string jsonBody, Dictionary<string, string> headers, int timeoutMs)
         {
             var req = (HttpWebRequest)WebRequest.Create(url);
@@ -291,6 +306,8 @@ namespace KidGuard
             req.ContentType = "application/json; charset=utf-8";
             req.Timeout = timeoutMs;
             req.ReadWriteTimeout = timeoutMs;
+            req.ServicePoint.Expect100Continue = false;
+            req.KeepAlive = false;
             if (headers != null) foreach (var kv in headers) req.Headers[kv.Key] = kv.Value;
             byte[] data = Encoding.UTF8.GetBytes(jsonBody ?? "{}");
             req.ContentLength = data.Length;
@@ -313,6 +330,7 @@ namespace KidGuard
             });
 
             string respJson = null;
+            var errs = new List<string>();
             // 1. Пробуем местный Wi-Fi / LAN
             if (!Util.Empty(qr.lan))
             {
@@ -321,16 +339,16 @@ namespace KidGuard
                     string enc = E2ee.Encrypt(body, qr.key);
                     string raw = HttpPost(qr.lan.TrimEnd('/') + "/api/rpc",
                         Json.Encode(new Dictionary<string, object> { { "pairCode", qr.code }, { "enc", enc } }),
-                        null, 3000);
+                        null, 5000);
                     var env = Json.DecodeObj(raw);
                     if (env.ContainsKey("enc") && env["enc"] != null)
                     {
                         respJson = E2ee.Decrypt(env["enc"].ToString(), qr.key);
                         transport = "Wi-Fi / LAN";
                     }
-                    else if (env.ContainsKey("error")) error = env["error"].ToString();
+                    else if (env.ContainsKey("error")) errs.Add("Wi-Fi (" + qr.lan + "): " + env["error"]);
                 }
-                catch (Exception ex) { error = "LAN: " + ex.Message; }
+                catch (Exception ex) { errs.Add("Wi-Fi (" + qr.lan + "): " + ex.Message); }
             }
 
             // 2. Если LAN недоступен — пробуем Интернет-релей
@@ -346,16 +364,16 @@ namespace KidGuard
                     if (env.ContainsKey("enc") && env["enc"] != null)
                     {
                         respJson = E2ee.Decrypt(env["enc"].ToString(), qr.key);
-                        transport = "Интернет";
+                        transport = L.T("Internet", "Интернет", "Інтернет");
                     }
-                    else if (env.ContainsKey("error")) error = env["error"].ToString();
+                    else if (env.ContainsKey("error")) errs.Add("Internet (" + qr.relay + "): " + env["error"]);
                 }
-                catch (Exception ex) { error = "Интернет: " + ex.Message; }
+                catch (Exception ex) { errs.Add("Internet (" + qr.relay + "): " + ex.Message); }
             }
 
             if (respJson == null)
             {
-                if (Util.Empty(error)) error = "Не удалось связаться с компьютером ни по Wi-Fi, ни через интернет.";
+                error = errs.Count > 0 ? string.Join("\n", errs) : L.T("Could not reach the child PC via Wi-Fi or Internet.", "Не удалось связаться с компьютером ни по Wi-Fi, ни через интернет.", "Не вдалося зв’язатися з комп’ютером ані по Wi-Fi, ані через Інтернет.");
                 return null;
             }
 

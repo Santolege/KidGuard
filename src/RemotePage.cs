@@ -34,6 +34,22 @@ namespace KidGuard
                 "Вы можете менять любые настройки этой программы с телефона родителя (Android) или с компьютера суперадминистратора (Windows). Подключение происходит один раз по одноразовому QR-коду. Синхронизация работает как по домашнему Wi-Fi, так и через интернет.",
                 "Ви можете змінювати будь-які налаштування цієї програми з телефону батьків (Android) або з комп’ютера суперадміністратора (Windows). Підключення відбувається один раз за одноразовим QR-кодом. Синхронізація працює через домашній Wi-Fi та Інтернет."), W));
 
+            bool listening = Paths.Demo || RemoteServerHost.IsLocalServerResponding(cfg.LanPort);
+            col.Controls.Add(Theme.Card(listening ? Theme.GreenBg : Theme.RedBg, W,
+                new Label
+                {
+                    Text = listening
+                        ? L.T("✅  Remote server is listening (port " + cfg.LanPort + ", Wi-Fi: http://" + LanHelper.GetPrimaryLanIp() + ":" + cfg.LanPort + ")",
+                              "✅  Сервер удалённого доступа работает (порт " + cfg.LanPort + ", Wi-Fi: http://" + LanHelper.GetPrimaryLanIp() + ":" + cfg.LanPort + ")",
+                              "✅  Сервер віддаленого доступу працює (порт " + cfg.LanPort + ", Wi-Fi: http://" + LanHelper.GetPrimaryLanIp() + ":" + cfg.LanPort + ")")
+                        : L.T("⚠  Remote server is NOT responding on port " + cfg.LanPort + " — check Settings or restart KidGuard",
+                              "⚠  Сервер удалённого доступа не отвечает на порту " + cfg.LanPort + " — проверьте, что удалённый доступ включён",
+                              "⚠  Сервер віддаленого доступу не відповідає на порту " + cfg.LanPort),
+                    Font = Theme.F(11.5f, FontStyle.Bold),
+                    ForeColor = listening ? Theme.Green : Theme.Red,
+                    AutoSize = true
+                }));
+
             // ---- Карточка 1: Генерация одноразового QR-кода
             col.Controls.Add(Theme.H2(L.T("1. Pair a new device (one-time QR code)", "1. Подключить новое устройство (одноразовый QR-код)", "1. Підключити новий пристрій (одноразовий QR-код)")));
             var btnRow = Theme.Row();
@@ -159,6 +175,7 @@ namespace KidGuard
         void GenerateQr(string role)
         {
             SaveNetworkSilent();
+            if (!Paths.Demo && Gui.IsAdmin()) Installer.EnsureFirewallRule((int)lanPort.Value);
             string pairCode = E2ee.NewHexToken(20);
             string aesKey = E2ee.NewKeyBase64();
             Config cfg = ConfigStore.Update(c =>
@@ -248,7 +265,8 @@ namespace KidGuard
         void SaveNetwork()
         {
             SaveNetworkSilent();
-            Theme.Info(this, "Сетевые настройки сохранены.");
+            if (!Paths.Demo && Gui.IsAdmin()) Installer.EnsureFirewallRule((int)lanPort.Value);
+            Theme.Info(this, L.T("Network settings & firewall rule saved.", "Сетевые настройки и правило брандмауэра сохранены.", "Мережеві налаштування та правило брандмауера збережено."));
         }
     }
 }
