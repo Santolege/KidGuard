@@ -5,9 +5,13 @@ import android.app.TimePickerDialog
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.TextUtils
 import android.util.Base64
 import android.view.Gravity
+import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -19,11 +23,6 @@ import kotlin.concurrent.thread
 
 /**
  * KidGuard Parent Client for Android (EN / RU / UK).
- * - Live language switcher (English / Русский / Українська) in header.
- * - One-time QR pairing (camera scan or paste code).
- * - On-demand sync over local Wi-Fi or Internet Relay (AES-256 E2EE).
- * - On-demand child screen viewer (JPEG screenshot).
- * - Full schedule editor (add, edit, delete Allow/Block rules).
  */
 class MainActivity : AppCompatActivity() {
     private val prefs by lazy { getSharedPreferences("kidguard_parent", MODE_PRIVATE) }
@@ -32,7 +31,7 @@ class MainActivity : AppCompatActivity() {
     private var state: JSONObject? = null
     private lateinit var content: LinearLayout
     private lateinit var statusText: TextView
-    private lateinit var langBtn: Button
+    private lateinit var langBtn: TextView
 
     private val qrLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
@@ -41,6 +40,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun t(en: String, ru: String, uk: String) = when (lang) { "ru" -> ru; "uk" -> uk; else -> en }
 
     private fun dayNames() = when (lang) {
@@ -49,8 +49,49 @@ class MainActivity : AppCompatActivity() {
         else -> arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     }
 
+    private fun roundedBg(fillHex: String, radiusDp: Int, strokeHex: String? = null) = GradientDrawable().apply {
+        setColor(Color.parseColor(fillHex))
+        cornerRadius = dp(radiusDp).toFloat()
+        if (strokeHex != null) setStroke(dp(1), Color.parseColor(strokeHex))
+    }
+
+    private fun headerBtn(label: String, widthDp: Int = 40, onClick: () -> Unit) = TextView(this).apply {
+        text = label
+        setTextColor(Color.WHITE)
+        textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        background = roundedBg("#2E4466", 10)
+        layoutParams = LinearLayout.LayoutParams(dp(widthDp), dp(38)).apply { leftMargin = dp(6) }
+        setOnClickListener { onClick() }
+    }
+
+    private fun pillBtn(label: String, fillHex: String, textHex: String = "#FFFFFF", onClick: () -> Unit) = TextView(this).apply {
+        text = label
+        setTextColor(Color.parseColor(textHex))
+        textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        background = roundedBg(fillHex, 10)
+        setPadding(dp(12), dp(11), dp(12), dp(11))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+        setOnClickListener { onClick() }
+    }
+
+    private fun listBtn(label: String, fillHex: String, onClick: () -> Unit) = TextView(this).apply {
+        text = label
+        setTextColor(Color.parseColor("#1C1C1E"))
+        textSize = 14f
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        background = roundedBg(fillHex, 10, "#DDE3EC")
+        setPadding(dp(14), dp(11), dp(14), dp(11))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+        setOnClickListener { onClick() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.parseColor("#1C2B42")
         val defLang = Locale.getDefault().language.lowercase()
         lang = prefs.getString("lang", null) ?: when {
             defLang.startsWith("uk") || defLang.startsWith("ua") -> "uk"
@@ -59,27 +100,38 @@ class MainActivity : AppCompatActivity() {
         }
         loadSavedDevice()
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#F4F6FA")) }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#F4F6FA"))
+            fitsSystemWindows = true
+        }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.parseColor("#1C2B42"))
-            setPadding(24, 34, 24, 34)
+            setPadding(dp(16), dp(12), dp(12), dp(12))
             addView(TextView(this@MainActivity).apply {
                 text = "🛡 KidGuard"
-                setTextColor(Color.WHITE); textSize = 18f; layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                setTextColor(Color.WHITE)
+                textSize = 19f
+                typeface = Typeface.DEFAULT_BOLD
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             })
-            langBtn = Button(this@MainActivity).apply {
-                text = lang.uppercase()
-                setOnClickListener { showLangPicker() }
-            }
+            langBtn = headerBtn(lang.uppercase(), 44) { showLangPicker() }
             addView(langBtn)
-            addView(Button(this@MainActivity).apply { text = "🔄"; setOnClickListener { syncNow() } })
-            addView(Button(this@MainActivity).apply { text = "📷"; setOnClickListener { openQrScanner() } })
-            addView(Button(this@MainActivity).apply { text = "📋"; setOnClickListener { showPasteDialog() } })
+            addView(headerBtn("🔄", 40) { syncNow() })
+            addView(headerBtn("📷", 40) { openQrScanner() })
+            addView(headerBtn("📋", 40) { showPasteDialog() })
         }
-        statusText = TextView(this).apply { setPadding(32, 18, 32, 12); textSize = 14f; setTextColor(Color.parseColor("#606874")) }
+        statusText = TextView(this).apply {
+            setPadding(dp(16), dp(10), dp(16), dp(4))
+            textSize = 13f
+            setTextColor(Color.parseColor("#606874"))
+        }
         val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 12, 28, 40) }
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(28)) }
         scroll.addView(content)
         root.addView(header); root.addView(statusText); root.addView(scroll)
         setContentView(root)
@@ -113,9 +165,7 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().putString("device", d.toJson().toString()).apply()
     }
 
-    private fun openQrScanner() {
-        qrLauncher.launch(Intent(this, QrScanActivity::class.java))
-    }
+    private fun openQrScanner() { qrLauncher.launch(Intent(this, QrScanActivity::class.java)) }
 
     private fun showPasteDialog() {
         val input = EditText(this).apply { hint = "{\"v\":1,...}"; minLines = 3 }
@@ -185,7 +235,7 @@ class MainActivity : AppCompatActivity() {
                 val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw RuntimeException("Decode failed")
                 runOnUiThread {
                     statusText.text = "✅ ${t("Screenshot", "Скриншот", "Скріншот")} ($time · $via)"
-                    val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 16, 16, 16) }
+                    val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(10)) }
                     val img = ImageView(this).apply {
                         setImageBitmap(bmp); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER
                         layoutParams = LinearLayout.LayoutParams(-1, -2)
@@ -219,7 +269,7 @@ class MainActivity : AppCompatActivity() {
         var toMin = existing?.optInt("toMin", 18 * 60) ?: (18 * 60)
         val dn = dayNames()
 
-        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(36, 24, 36, 12) }
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(18), dp(8)) }
 
         val rg = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
         val rBlock = RadioButton(this).apply { text = t("⛔ Block", "⛔ Запретить", "⛔ Заборонити"); isChecked = isBlock }
@@ -235,10 +285,10 @@ class MainActivity : AppCompatActivity() {
             ))
             setSelection(target.coerceIn(0, 2))
         }
-        lay.addView(TextView(this).apply { text = t("Applies to:", "К чему относится:", "Стосується:"); setPadding(0, 12, 0, 4) })
+        lay.addView(TextView(this).apply { text = t("Applies to:", "К чему относится:", "Стосується:"); setPadding(0, dp(10), 0, dp(4)) })
         lay.addView(spTarget)
 
-        lay.addView(TextView(this).apply { text = t("Days of week:", "Дни недели:", "Дні тижня:"); setPadding(0, 14, 0, 6) })
+        lay.addView(TextView(this).apply { text = t("Days of week:", "Дни недели:", "Дні тижня:"); setPadding(0, dp(12), 0, dp(4)) })
         val dayChecks = Array(7) { i -> CheckBox(this).apply { text = dn[i]; isChecked = (daysMask and (1 shl i)) != 0 } }
         val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -246,25 +296,22 @@ class MainActivity : AppCompatActivity() {
         for (i in 4..6) row2.addView(dayChecks[i], LinearLayout.LayoutParams(0, -2, 1f))
         lay.addView(row1); lay.addView(row2)
 
-        val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        quick.addView(btn(t("Mon–Fri", "Будни", "Будні")) { for (i in 0..6) dayChecks[i].isChecked = i < 5 }, LinearLayout.LayoutParams(0, -2, 1f))
-        quick.addView(btn(t("Sat–Sun", "Вых.", "Вих.")) { for (i in 0..6) dayChecks[i].isChecked = i >= 5 }, LinearLayout.LayoutParams(0, -2, 1f))
-        quick.addView(btn(t("All", "Все", "Усі")) { for (i in 0..6) dayChecks[i].isChecked = true }, LinearLayout.LayoutParams(0, -2, 1f))
-        lay.addView(quick)
+        lay.addView(row(
+            pillBtn(t("Mon–Fri", "Будни", "Будні"), "#E4E9F1", "#1C1C1E") { for (i in 0..6) dayChecks[i].isChecked = i < 5 },
+            pillBtn(t("Sat–Sun", "Вых.", "Вих."), "#E4E9F1", "#1C1C1E") { for (i in 0..6) dayChecks[i].isChecked = i >= 5 },
+            pillBtn(t("All", "Все", "Усі"), "#E4E9F1", "#1C1C1E") { for (i in 0..6) dayChecks[i].isChecked = true }
+        ))
 
-        lay.addView(TextView(this).apply { text = t("Time range:", "Время:", "Час:"); setPadding(0, 14, 0, 6) })
-        val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        lateinit var bFrom: Button
-        lateinit var bTo: Button
-        bFrom = btn("${t("From", "С", "З")}: ${fmtMin(fromMin)}") {
+        lay.addView(TextView(this).apply { text = t("Time range:", "Время:", "Час:"); setPadding(0, dp(12), 0, dp(4)) })
+        lateinit var bFrom: TextView
+        lateinit var bTo: TextView
+        bFrom = pillBtn("${t("From", "С", "З")}: ${fmtMin(fromMin)}", "#0067C0") {
             TimePickerDialog(this, { _, h, m -> fromMin = h * 60 + m; bFrom.text = "${t("From", "С", "З")}: ${fmtMin(fromMin)}" }, fromMin / 60, fromMin % 60, true).show()
         }
-        bTo = btn("${t("To", "До", "До")}: ${fmtMin(toMin)}") {
+        bTo = pillBtn("${t("To", "До", "До")}: ${fmtMin(toMin)}", "#0067C0") {
             TimePickerDialog(this, { _, h, m -> toMin = h * 60 + m; bTo.text = "${t("To", "До", "До")}: ${fmtMin(toMin)}" }, toMin / 60, toMin % 60, true).show()
         }
-        timeRow.addView(bFrom, LinearLayout.LayoutParams(0, -2, 1f))
-        timeRow.addView(bTo, LinearLayout.LayoutParams(0, -2, 1f))
-        lay.addView(timeRow)
+        lay.addView(row(bFrom, bTo))
 
         val dlg = AlertDialog.Builder(this)
             .setTitle(if (editIndex == null) t("Add Schedule Rule", "Добавить правило", "Додати правило") else t("Edit Schedule Rule", "Изменить правило", "Змінити правило"))
@@ -293,16 +340,16 @@ class MainActivity : AppCompatActivity() {
     private fun renderUnpaired() {
         content.removeAllViews()
         statusText.text = t("Child PC not paired yet", "Компьютер ребёнка ещё не подключён", "Комп’ютер дитини ще не підключено")
-        content.addView(TextView(this).apply {
-            text = t(
-                "Open KidGuard on the child's PC → Remote Access → QR Code for Parent Phone (Android), then scan or paste the one-time code below.",
-                "Откройте KidGuard на компьютере ребёнка → «Удалённый доступ» → «QR-код для телефона родителя», затем отсканируйте или вставьте одноразовый код ниже.",
-                "Відкрийте KidGuard на комп’ютері дитини → «Віддалений доступ» → «QR-код для телефону батьків», потім відскануйте або вставте одноразовий код нижче."
+        content.addView(card("#FFFFFF", t("Pair Child's PC", "Подключить ПК ребёнка", "Підключити ПК дитини"),
+            t(
+                "Open KidGuard on the child's PC → Remote Access → QR Code for Parent Phone (Android), then scan or paste the one-time code.",
+                "Откройте KidGuard на компьютере ребёнка → «Удалённый доступ» → «QR-код для телефона родителя», затем отсканируйте или вставьте код.",
+                "Відкрийте KidGuard на комп’ютері дитини → «Віддалений доступ» → «QR-код для телефону батьків», потім відскануйте або вставте код."
             )
-            textSize = 16f; setPadding(0, 16, 0, 24)
+        ).apply {
+            addView(pillBtn(t("📷 Scan One-Time QR Code", "📷 Сканировать QR-код", "📷 Сканувати QR-код"), "#0067C0") { openQrScanner() })
+            addView(pillBtn(t("📋 Paste Pairing Code", "📋 Вставить код подключения", "📋 Вставити код підключення"), "#E4E9F1", "#1C1C1E") { showPasteDialog() })
         })
-        content.addView(Button(this).apply { text = t("📷 Scan One-Time QR Code", "📷 Сканировать QR-код", "📷 Сканувати QR-код"); setOnClickListener { openQrScanner() } })
-        content.addView(Button(this).apply { text = t("📋 Paste Pairing Code", "📋 Вставить код подключения", "📋 Вставити код підключення"); setOnClickListener { showPasteDialog() } })
     }
 
     private fun renderDashboard() {
@@ -314,11 +361,11 @@ class MainActivity : AppCompatActivity() {
             if (paused) "${t("⏸ Paused until", "⏸ Пауза до", "⏸ Пауза до")} ${st.optString("pauseUntil")}" else t("✅ Protection active", "✅ Защита включена", "✅ Захист увімкнено"),
             "${t("Games", "Игры", "Ігри")}: ${if (st.optBoolean("gameTimeNow")) t("allowed", "можно", "можна") else t("blocked", "запрещены", "заборонені")} · ${t("Sites", "Сайты", "Сайти")}: ${if (st.optBoolean("sitesAllowedNow")) t("allowed", "можно", "можна") else t("blocked", "запрещены", "заборонені")}"
         ).apply {
-            addView(btn(t("📸 View Child's Screen", "📸 Экран ребёнка (скриншот)", "📸 Екран дитини (скріншот)")) { requestScreenshot() })
+            addView(pillBtn(t("📸 View Child's Screen", "📸 Экран ребёнка (скриншот)", "📸 Екран дитини (скріншот)"), "#107C10") { requestScreenshot() })
             addView(row(
-                btn(t("⏸ 1h", "⏸ 1ч", "⏸ 1г")) { sendRpc(JSONObject().put("action", "pause").put("hours", 1)) },
-                btn(t("⏸ 3h", "⏸ 3ч", "⏸ 3г")) { sendRpc(JSONObject().put("action", "pause").put("hours", 3)) },
-                btn(t("▶ Resume", "▶ Возобновить", "▶ Відновити")) { sendRpc(JSONObject().put("action", "pause").put("hours", 0)) }
+                pillBtn(t("⏸ 1h", "⏸ 1ч", "⏸ 1г"), "#FFFFFF", "#1C1C1E") { sendRpc(JSONObject().put("action", "pause").put("hours", 1)) },
+                pillBtn(t("⏸ 3h", "⏸ 3ч", "⏸ 3г"), "#FFFFFF", "#1C1C1E") { sendRpc(JSONObject().put("action", "pause").put("hours", 3)) },
+                pillBtn(t("▶ Resume", "▶ Возобновить", "▶ Відновити"), "#0067C0") { sendRpc(JSONObject().put("action", "pause").put("hours", 0)) }
             ))
         })
 
@@ -333,9 +380,9 @@ class MainActivity : AppCompatActivity() {
             t("Built-in pack: browser, Flash, .io, online games, stores & publishers", "Встроенная база: браузерные, флеш, .io, онлайн-игры, магазины и издатели", "Вбудована база: браузерні, флеш, .io, онлайн-ігри, магазини та видавці")
         ).apply {
             addView(row(
-                btn(t("⛔ Block", "⛔ Запретить", "⛔ Заборонити")) { sendRpc(JSONObject().put("action", "set_pack").put("mode", 0)) },
-                btn(t("🕒 Schedule", "🕒 Расписание", "🕒 Розклад")) { sendRpc(JSONObject().put("action", "set_pack").put("mode", 1)) },
-                btn(t("✅ Allow", "✅ Разрешить", "✅ Дозволити")) { sendRpc(JSONObject().put("action", "set_pack").put("mode", 2)) }
+                pillBtn(t("⛔ Block", "⛔ Запретить", "⛔ Заборонити"), "#C42B1C") { sendRpc(JSONObject().put("action", "set_pack").put("mode", 0)) },
+                pillBtn(t("🕒 Schedule", "🕒 Расписание", "🕒 Розклад"), "#FFFFFF", "#1C1C1E") { sendRpc(JSONObject().put("action", "set_pack").put("mode", 1)) },
+                pillBtn(t("✅ Allow", "✅ Разрешить", "✅ Дозволити"), "#107C10") { sendRpc(JSONObject().put("action", "set_pack").put("mode", 2)) }
             ))
         })
 
@@ -348,11 +395,12 @@ class MainActivity : AppCompatActivity() {
                 2 -> t("sites", "сайты", "сайти")
                 else -> t("games & sites", "игры и сайты", "ігри та сайти")
             }
-            val label = (if (s.optBoolean("isBlock")) t("⛔ Block", "⛔ Запретить", "⛔ Заборонити") else t("✅ Allow", "✅ Разрешить", "✅ Дозволити")) +
+            val blk = s.optBoolean("isBlock")
+            val label = (if (blk) t("⛔ Block", "⛔ Запретить", "⛔ Заборонити") else t("✅ Allow", "✅ Разрешить", "✅ Дозволити")) +
                 " ($tgt): ${daysLabel(s.optInt("daysMask"))}, ${fmtMin(s.optInt("fromMin"))}–${fmtMin(s.optInt("toMin"))}"
-            schedCard.addView(btn(label) { showScheduleDialog(i) })
+            schedCard.addView(listBtn(label, if (blk) "#FDE7E9" else "#DEF4DC") { showScheduleDialog(i) })
         }
-        schedCard.addView(btn(t("➕ Add Schedule Rule", "➕ Добавить расписание", "➕ Додати розклад")) { showScheduleDialog(null) })
+        schedCard.addView(pillBtn(t("➕ Add Schedule Rule", "➕ Добавить расписание", "➕ Додати розклад"), "#0067C0") { showScheduleDialog(null) })
         content.addView(schedCard)
 
         val apps = st.optJSONArray("apps") ?: JSONArray()
@@ -361,7 +409,8 @@ class MainActivity : AppCompatActivity() {
             val a = apps.getJSONObject(i)
             val m = a.optInt("mode")
             val icon = if (m == 0) "⛔" else if (m == 1) "🕒" else "✅"
-            appCard.addView(btn("$icon ${a.optString("name")}") {
+            val bg = if (m == 0) "#FDE7E9" else if (m == 1) "#FFF4CE" else "#DEF4DC"
+            appCard.addView(listBtn("$icon  ${a.optString("name")}", bg) {
                 val arr = JSONArray(apps.toString())
                 arr.getJSONObject(i).put("mode", (m + 1) % 3)
                 sendRpc(JSONObject().put("action", "set_config").put("apps", arr))
@@ -373,7 +422,12 @@ class MainActivity : AppCompatActivity() {
         val logCard = card("#FFFFFF", t("📋 Recent Events", "📋 Последние события", "📋 Останні події"), "")
         for (i in 0 until minOf(log.length(), 15)) {
             val j = log.getJSONObject(i)
-            logCard.addView(TextView(this).apply { text = "${j.optString("time")} · ${j.optString("user")}: ${j.optString("text")}"; textSize = 13f; setPadding(0, 6, 0, 6) })
+            logCard.addView(TextView(this).apply {
+                text = "${j.optString("time")} · ${j.optString("user")}\n${j.optString("text")}"
+                textSize = 13f
+                setTextColor(Color.parseColor("#1C1C1E"))
+                setPadding(0, dp(6), 0, dp(6))
+            })
         }
         content.addView(logCard)
     }
@@ -390,19 +444,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun card(hex: String, title: String, subtitle: String) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setBackgroundColor(Color.parseColor(hex))
-        setPadding(28, 24, 28, 24)
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
-        addView(TextView(this@MainActivity).apply { text = title; textSize = 16f; setTextColor(Color.parseColor("#1C1C1E")) })
-        if (subtitle.isNotBlank()) addView(TextView(this@MainActivity).apply { text = subtitle; textSize = 13f; setTextColor(Color.parseColor("#606874")); setPadding(0, 4, 0, 12) })
+        background = roundedBg(hex, 14, "#E2E8F0")
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
+        addView(TextView(this@MainActivity).apply {
+            text = title; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#1C1C1E"))
+        })
+        if (subtitle.isNotBlank()) addView(TextView(this@MainActivity).apply {
+            text = subtitle; textSize = 13f; setTextColor(Color.parseColor("#606874")); setPadding(0, dp(3), 0, dp(6))
+        })
     }
 
-    private fun row(vararg views: android.view.View) = LinearLayout(this).apply {
+    private fun row(vararg views: View) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        views.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
-    }
-
-    private fun btn(label: String, onClick: () -> Unit) = Button(this).apply {
-        text = label; isAllCaps = false; gravity = Gravity.CENTER; setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) }
+        views.forEachIndexed { idx, v ->
+            val lp = LinearLayout.LayoutParams(0, -2, 1f).apply { if (idx > 0) leftMargin = dp(8) }
+            addView(v, lp)
+        }
     }
 }

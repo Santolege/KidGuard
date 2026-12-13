@@ -211,6 +211,12 @@ namespace KidGuard
             get
             {
                 if (icon != null) return icon;
+                try
+                {
+                    Icon exeIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                    if (exeIcon != null) { icon = exeIcon; return icon; }
+                }
+                catch { }
                 using (var bmp = new Bitmap(64, 64))
                 {
                     using (Graphics g = Graphics.FromImage(bmp))

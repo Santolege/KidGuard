@@ -12,7 +12,8 @@ $refs = @('System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Fo
           "$fw\WPF\UIAutomationClient.dll","$fw\WPF\UIAutomationTypes.dll","$fw\WPF\WindowsBase.dll") | ForEach-Object { "/r:$_" }
 
 $src = Get-ChildItem (Join-Path $root 'src') -Filter *.cs | ForEach-Object { $_.FullName }
-& $csc /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 "/out:$out\KidGuard.exe" $refs $src
+$iconMain = Join-Path $root 'assets\kidguard.ico'
+& $csc /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 "/win32icon:$iconMain" "/out:$out\KidGuard.exe" $refs $src
 if ($LASTEXITCODE -ne 0) { throw "Сборка KidGuard.exe завершилась с ошибкой" }
 Write-Host "Готово: $out\KidGuard.exe"
 
@@ -34,6 +35,7 @@ $adminSrc = @(
     (Join-Path $root 'src\RemotePage.cs'),
     (Join-Path $root 'src\Dialogs.cs')
 )
-& $csc /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 "/out:$out\KidGuardAdmin.exe" $refs $adminSrc
+$iconAdmin = Join-Path $root 'assets\kidguard-admin.ico'
+& $csc /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 "/win32icon:$iconAdmin" "/out:$out\KidGuardAdmin.exe" $refs $adminSrc
 if ($LASTEXITCODE -ne 0) { throw "Сборка KidGuardAdmin.exe завершилась с ошибкой" }
 Write-Host "Готово: $out\KidGuardAdmin.exe"

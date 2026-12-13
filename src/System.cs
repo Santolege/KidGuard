@@ -403,7 +403,8 @@ namespace KidGuard
                     Type lt = lnk.GetType();
                     lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, lnk, new object[] { Paths.PanelExe });
                     lt.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, lnk, new object[] { Paths.InstallDir });
-                    lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { "Настройки родительского контроля" });
+                    lt.InvokeMember("IconLocation", BindingFlags.SetProperty, null, lnk, new object[] { Paths.PanelExe + ",0" });
+                    lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { "KidGuard Parental Control" });
                     lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
                 }
                 catch { }
