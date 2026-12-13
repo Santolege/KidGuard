@@ -102,15 +102,19 @@ namespace KidGuard
                 lb.Click += delegate { SwitchLanguage(code); };
                 langRow.Controls.Add(lb);
             }
-            var ver = new Label
+            var ver = new LinkLabel
             {
-                Text = L.T("Version ", "Версия ", "Версія ") + Paths.Version,
-                ForeColor = Color.FromArgb(120, 140, 165),
-                Font = Theme.F(9),
+                Text = L.T("ℹ About · v", "ℹ О программе · v", "ℹ Про програму · v") + Paths.Version,
+                LinkColor = Color.FromArgb(165, 195, 230),
+                ActiveLinkColor = Color.White,
+                VisitedLinkColor = Color.FromArgb(165, 195, 230),
+                LinkBehavior = LinkBehavior.HoverUnderline,
+                Font = Theme.F(9.5f),
                 AutoSize = true,
                 Dock = DockStyle.Bottom,
-                Padding = new Padding(Theme.S(20), 0, 0, Theme.S(12))
+                Padding = new Padding(Theme.S(18), Theme.S(4), 0, Theme.S(12))
             };
+            ver.LinkClicked += delegate { using (var ab = new AboutForm(false)) ab.ShowDialog(this); };
             side.Controls.Add(langRow);
             side.Controls.Add(ver);
 
@@ -132,6 +136,9 @@ namespace KidGuard
             foreach (Control c in Controls)
                 if (c.Dock == DockStyle.Left)
                     foreach (Control sc in c.Controls)
+                    {
+                        if (sc is LinkLabel && sc.Dock == DockStyle.Bottom)
+                            sc.Text = L.T("ℹ About · v", "ℹ О программе · v", "ℹ Про програму · v") + Paths.Version;
                         if (sc is FlowLayoutPanel && sc.Dock == DockStyle.Bottom)
                             foreach (Control b in sc.Controls)
                                 if (b is Button && b.Tag is string)
@@ -140,6 +147,7 @@ namespace KidGuard
                                     b.BackColor = on ? Theme.Accent : Theme.SideHover;
                                     b.Font = Theme.F(9.5f, on ? FontStyle.Bold : FontStyle.Regular);
                                 }
+                    }
             Navigate(Current ?? "home");
         }
 

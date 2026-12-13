@@ -137,6 +137,7 @@ namespace KidGuard
         readonly ListBox devList;
         readonly Panel rightPanel;
         readonly Label statusBar, lblBrand, lblSub, lblConn;
+        readonly LinkLabel lblAbout;
         readonly Button bAdd, bSyncAll;
         readonly FlowLayoutPanel langBar;
         ManagedDevice selected;
@@ -221,8 +222,23 @@ namespace KidGuard
                     RenderSelected();
                 }
             };
+            lblAbout = new LinkLabel
+            {
+                Text = L.T("ℹ About · v", "ℹ О программе · v", "ℹ Про програму · v") + Paths.Version,
+                LinkColor = Color.FromArgb(165, 195, 230),
+                ActiveLinkColor = Color.White,
+                VisitedLinkColor = Color.FromArgb(165, 195, 230),
+                LinkBehavior = LinkBehavior.HoverUnderline,
+                Font = Theme.F(9.5f),
+                AutoSize = true,
+                Dock = DockStyle.Bottom,
+                Padding = new Padding(Theme.S(2), Theme.S(6), 0, Theme.S(4))
+            };
+            lblAbout.LinkClicked += delegate { using (var ab = new AboutForm(true)) ab.ShowDialog(this); };
+
             side.Controls.Add(devList);
             side.Controls.Add(langBar);
+            side.Controls.Add(lblAbout);
             side.Controls.Add(sideTop);
 
             ReloadDeviceList();
@@ -240,6 +256,7 @@ namespace KidGuard
             bAdd.Text = L.T("➕  Pair PC (QR)", "➕  Подключить ПК (QR)", "➕  Підключити ПК (QR)");
             bSyncAll.Text = L.T("🔄  Sync all PCs", "🔄  Синхронизировать все", "🔄  Синхронізувати всі");
             lblConn.Text = L.T("Connected PCs:", "Подключённые компьютеры:", "Підключені комп’ютери:");
+            lblAbout.Text = L.T("ℹ About · v", "ℹ О программе · v", "ℹ Про програму · v") + Paths.Version;
             statusBar.Text = L.T("Ready. Select a PC on the left or pair a new one via QR code.", "Готово. Выберите компьютер слева или подключите новый по QR-коду.", "Готово. Оберіть комп’ютер ліворуч або підключіть новий за QR-кодом.");
             foreach (Control b in langBar.Controls)
                 if (b is Button && b.Tag is string)

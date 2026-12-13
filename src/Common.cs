@@ -40,7 +40,11 @@ namespace KidGuard
     {
         public const string ServiceName = "KidGuard";
         public const string PipeName = "KidGuardPipe";
-        public const string Version = "1.0";
+        public const string Version = "1.3.2";
+        public const string Year = "2026";
+        public const string Author = "Santolege";
+        public const string RepoUrl = "https://github.com/Santolege/KidGuard";
+        public const string LicenseName = "MIT License";
 
         public static readonly string InstallDir;
         public static readonly string DataDir;

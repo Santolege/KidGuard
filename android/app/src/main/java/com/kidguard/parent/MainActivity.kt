@@ -3,6 +3,7 @@ package com.kidguard.parent
 import android.app.Activity
 import android.app.TimePickerDialog
 import android.content.Intent
+import android.net.Uri
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
@@ -337,6 +338,23 @@ class MainActivity : AppCompatActivity() {
         dlg.show()
     }
 
+    private fun showAboutDialog() {
+        val repoUrl = "https://github.com/Santolege/KidGuard"
+        val msg = t(
+            "KidGuard Parent Client v1.3.2\n\nAuthor: Santolege\nYear: 2026\nRepository: $repoUrl\n\nLicenses:\n• KidGuard — MIT License (© 2026 Santolege)\n• OkHttp, CameraX, AndroidX, Material — Apache License 2.0\n• Google ML Kit Barcode Scanning — Google APIs Terms",
+            "KidGuard Родительский клиент v1.3.2\n\nАвтор: Santolege\nГод: 2026\nРепозиторий: $repoUrl\n\nЛицензии:\n• KidGuard — лицензия MIT (© 2026 Santolege)\n• OkHttp, CameraX, AndroidX, Material — Apache License 2.0\n• Google ML Kit Barcode Scanning — Google APIs Terms",
+            "KidGuard Батьківський клієнт v1.3.2\n\nАвтор: Santolege\nРік: 2026\nРепозиторій: $repoUrl\n\nЛіцензії:\n• KidGuard — ліцензія MIT (© 2026 Santolege)\n• OkHttp, CameraX, AndroidX, Material — Apache License 2.0\n• Google ML Kit Barcode Scanning — Google APIs Terms"
+        )
+        AlertDialog.Builder(this)
+            .setTitle(t("ℹ About KidGuard", "ℹ О программе KidGuard", "ℹ Про програму KidGuard"))
+            .setMessage(msg)
+            .setPositiveButton("GitHub") { _, _ ->
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repoUrl))) } catch (_: Exception) {}
+            }
+            .setNegativeButton(t("Close", "Закрыть", "Закрити"), null)
+            .show()
+    }
+
     private fun renderUnpaired() {
         content.removeAllViews()
         statusText.text = t("Child PC not paired yet", "Компьютер ребёнка ещё не подключён", "Комп’ютер дитини ще не підключено")
@@ -350,6 +368,7 @@ class MainActivity : AppCompatActivity() {
             addView(pillBtn(t("📷 Scan One-Time QR Code", "📷 Сканировать QR-код", "📷 Сканувати QR-код"), "#0067C0") { openQrScanner() })
             addView(pillBtn(t("📋 Paste Pairing Code", "📋 Вставить код подключения", "📋 Вставити код підключення"), "#E4E9F1", "#1C1C1E") { showPasteDialog() })
         })
+        content.addView(pillBtn(t("ℹ About KidGuard · v1.3.2", "ℹ О программе · v1.3.2", "ℹ Про програму · v1.3.2"), "#E4E9F1", "#1C1C1E") { showAboutDialog() })
     }
 
     private fun renderDashboard() {
@@ -430,6 +449,7 @@ class MainActivity : AppCompatActivity() {
             })
         }
         content.addView(logCard)
+        content.addView(pillBtn(t("ℹ About KidGuard · v1.3.2", "ℹ О программе · v1.3.2", "ℹ Про програму · v1.3.2"), "#E4E9F1", "#1C1C1E") { showAboutDialog() })
     }
 
     private fun daysLabel(mask: Int): String {

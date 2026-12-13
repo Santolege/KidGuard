@@ -538,4 +538,59 @@ namespace KidGuard
             CancelButton = cancel;
         }
     }
+
+    // ================================================================= О программе
+    public class AboutForm : DialogBase
+    {
+        public AboutForm(bool isAdmin = false) : base(L.T("About KidGuard", "О программе KidGuard", "Про програму KidGuard"))
+        {
+            var col = Theme.Column();
+            Controls.Add(col);
+
+            var top = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, Theme.S(10)) };
+            top.Controls.Add(new PictureBox
+            {
+                Image = Theme.AppIcon.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom,
+                Size = new Size(Theme.S(56), Theme.S(56)), Margin = new Padding(0, 0, Theme.S(14), 0)
+            });
+            var hdr = Theme.Column();
+            hdr.Controls.Add(Theme.Title(isAdmin ? "KidGuard Super-Admin" : "KidGuard"));
+            hdr.Controls.Add(Theme.Hint(L.T("Version ", "Версия ", "Версія ") + Paths.Version + "  ·  " + Paths.Year, 380));
+            top.Controls.Add(hdr);
+            col.Controls.Add(top);
+
+            col.Controls.Add(Theme.Para(L.T(
+                "Parental control for games and gaming websites with tamper protection, signature & WASD detection, schedule, and encrypted remote management.",
+                "Родительский контроль игр и игровых сайтов с защитой от обхода (подписи, WASD), расписанием и зашифрованным удалённым управлением.",
+                "Батьківський контроль ігор та ігрових сайтів із захистом від обходу (підписи, WASD), розкладом і зашифрованим віддаленим керуванням."), 460));
+
+            col.Controls.Add(Theme.Para(L.T("Author: ", "Автор: ", "Автор: ") + Paths.Author + "\n" +
+                                        L.T("Year: ", "Год: ", "Рік: ") + Paths.Year + "\n" +
+                                        L.T("License: ", "Лицензия: ", "Ліцензія: ") + Paths.LicenseName, 460, Theme.Text, 11f));
+
+            var link = new LinkLabel
+            {
+                Text = Paths.RepoUrl,
+                Font = Theme.F(11, FontStyle.Underline),
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, Theme.S(10))
+            };
+            link.LinkClicked += delegate
+            {
+                try { Process.Start(new ProcessStartInfo(Paths.RepoUrl) { UseShellExecute = true }); } catch { }
+            };
+            col.Controls.Add(link);
+
+            col.Controls.Add(Theme.Hint(L.T(
+                "Open-source licenses:\n• KidGuard — MIT License (© 2026 Santolege)\n• Built on Microsoft .NET Framework 4.x (Windows built-in)",
+                "Лицензии:\n• KidGuard — лицензия MIT (© 2026 Santolege)\n• Собрано на базе Microsoft .NET Framework 4.x (встроен в Windows)",
+                "Ліцензії:\n• KidGuard — ліцензія MIT (© 2026 Santolege)\n• Зібрано на базі Microsoft .NET Framework 4.x (вбудовано в Windows)"), 460));
+
+            Button ok = Theme.Primary("OK");
+            ok.Click += delegate { DialogResult = DialogResult.OK; };
+            col.Controls.Add(ok);
+            AcceptButton = ok;
+            CancelButton = ok;
+        }
+    }
 }
