@@ -1,0 +1,1022 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace KidGuard
+{
+    // ================================================================= главное окно
+    public class MainForm : Form
+    {
+        readonly Panel content;
+        readonly Dictionary<string, Button> nav = new Dictionary<string, Button>();
+        public string Current;
+
+        public MainForm()
+        {
+            Text = "Родительский контроль KidGuard";
+            Icon = Theme.AppIcon;
+            Font = Theme.Base;
+            BackColor = Theme.Bg;
+            AutoScaleMode = AutoScaleMode.None;
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(Theme.S(1180), Theme.S(760));
+            MinimumSize = new Size(Theme.S(1000), Theme.S(640));
+
+            content = new Panel { Dock = DockStyle.Fill, Padding = new Padding(Theme.S(28), Theme.S(20), Theme.S(28), Theme.S(16)), BackColor = Theme.Bg };
+            var side = new Panel { Dock = DockStyle.Left, Width = Theme.S(250), BackColor = Theme.Side };
+            Controls.Add(content);
+            Controls.Add(side);
+
+            var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(0, Theme.S(18), 0, 0) };
+            side.Controls.Add(flow);
+            var logo = new Label
+            {
+                Text = "🛡 KidGuard",
+                ForeColor = Color.White,
+                Font = Theme.F(18, FontStyle.Bold),
+                AutoSize = true,
+                Margin = new Padding(Theme.S(18), 0, 0, 0)
+            };
+            var sub = new Label
+            {
+                Text = "Родительский контроль",
+                ForeColor = Color.FromArgb(160, 180, 205),
+                Font = Theme.F(10),
+                AutoSize = true,
+                Margin = new Padding(Theme.S(21), 0, 0, Theme.S(22))
+            };
+            flow.Controls.Add(logo);
+            flow.Controls.Add(sub);
+
+            AddNav(flow, "home", "🏠   Главная");
+            AddNav(flow, "apps", "🎮   Программы и игры");
+            AddNav(flow, "sites", "🌐   Сайты");
+            AddNav(flow, "schedule", "🕒   Расписание");
+            AddNav(flow, "remote", "📱   Удалённый доступ");
+            AddNav(flow, "journal", "📋   Журнал");
+            AddNav(flow, "settings", "⚙   Настройки");
+
+            var ver = new Label
+            {
+                Text = "Версия " + Paths.Version,
+                ForeColor = Color.FromArgb(120, 140, 165),
+                Font = Theme.F(9),
+                AutoSize = true,
+                Dock = DockStyle.Bottom,
+                Padding = new Padding(Theme.S(20), 0, 0, Theme.S(12))
+            };
+            side.Controls.Add(ver);
+
+            Navigate("home");
+        }
+
+        void AddNav(FlowLayoutPanel flow, string key, string text)
+        {
+            var b = new Button
+            {
+                Text = text,
+                TextAlign = ContentAlignment.MiddleLeft,
+                FlatStyle = FlatStyle.Flat,
+                ForeColor = Color.White,
+                BackColor = Theme.Side,
+                Font = Theme.F(12),
+                Size = new Size(Theme.S(250), Theme.S(52)),
+                Margin = new Padding(0),
+                Padding = new Padding(Theme.S(16), 0, 0, 0),
+                Cursor = Cursors.Hand
+            };
+            b.FlatAppearance.BorderSize = 0;
+            b.FlatAppearance.MouseOverBackColor = Theme.SideHover;
+            b.Click += delegate { Navigate(key); };
+            nav[key] = b;
+            flow.Controls.Add(b);
+        }
+
+        public void Navigate(string key)
+        {
+            Current = key;
+            foreach (KeyValuePair<string, Button> kv in nav)
+            {
+                kv.Value.BackColor = kv.Key == key ? Theme.Accent : Theme.Side;
+                kv.Value.FlatAppearance.MouseOverBackColor = kv.Key == key ? Theme.Accent : Theme.SideHover;
+            }
+            Control page;
+            switch (key)
+            {
+                case "apps": page = new ProgramsPage(); break;
+                case "sites": page = new SitesPage(); break;
+                case "schedule": page = new SchedulePage(); break;
+                case "remote": page = new RemotePage(); break;
+                case "journal": page = new JournalPage(); break;
+                case "settings": page = new SettingsPage(this); break;
+                default: page = new HomePage(this); break;
+            }
+            page.Dock = DockStyle.Fill;
+            content.SuspendLayout();
+            foreach (Control c in content.Controls.Cast<Control>().ToList()) c.Dispose();
+            content.Controls.Clear();
+            content.Controls.Add(page);
+            content.ResumeLayout();
+        }
+    }
+
+    // ================================================================= Главная
+    public class HomePage : UserControl
+    {
+        public HomePage(MainForm main)
+        {
+            BackColor = Theme.Bg;
+            Config cfg = ConfigStore.Read();
+            DateTime now = DateTime.Now;
+            const int W = 860;
+
+            var col = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
+            Controls.Add(col);
+            col.Controls.Add(Theme.Title("Главная"));
+
+            bool running = Paths.Demo || PipeClient.Send("PING", 1500) != null;
+            bool paused = now < cfg.PauseUntil;
+
+            // ---- состояние защиты
+            if (!running)
+            {
+                Button start = Theme.Danger("▶  Запустить защиту");
+                start.Click += delegate
+                {
+                    try { Installer.StartService(); }
+                    catch (Exception ex) { Theme.Error(this, "Не удалось запустить защиту: " + ex.Message); }
+                    main.Navigate("home");
+                };
+                col.Controls.Add(Theme.Card(Theme.RedBg, W,
+                    new Label { Text = "⚠  Защита не работает", Font = Theme.F(16, FontStyle.Bold), ForeColor = Theme.Red, AutoSize = true },
+                    Theme.Para("Служба защиты остановлена. Нажмите кнопку, чтобы включить её снова.", W - 40), start));
+            }
+            else if (paused)
+            {
+                Button resume = Theme.Primary("▶  Возобновить контроль сейчас");
+                resume.Click += delegate
+                {
+                    ConfigStore.Update(c => c.PauseUntil = DateTime.MinValue);
+                    Journal.Write(Environment.UserName, "Контроль возобновлён родителем");
+                    main.Navigate("home");
+                };
+                col.Controls.Add(Theme.Card(Theme.OrangeBg, W,
+                    new Label { Text = "⏸  Контроль на паузе", Font = Theme.F(16, FontStyle.Bold), ForeColor = Theme.Orange, AutoSize = true },
+                    Theme.Para("Ограничения не действуют до " + ScheduleLogic.WhenText(cfg.PauseUntil, now) + ". После этого контроль включится сам.", W - 40), resume));
+            }
+            else
+            {
+                col.Controls.Add(Theme.Card(Theme.GreenBg, W,
+                    new Label { Text = "✅  Защита включена", Font = Theme.F(16, FontStyle.Bold), ForeColor = Theme.Green, AutoSize = true },
+                    Theme.Para("Программа работает постоянно и следит за запуском игр и игровых сайтов.", W - 40)));
+            }
+
+            // ---- сейчас
+            bool gameTime = ScheduleLogic.IsGameTime(cfg, now);
+            DateTime? change = ScheduleLogic.NextChange(cfg, now);
+            string nowText;
+            if (cfg.Schedule.Count == 0) nowText = "⛔  Игровое время не задано — игры «по расписанию» сейчас запрещены всегда.";
+            else if (gameTime) nowText = "🎮  Сейчас игровое время" + (change.HasValue ? " — до " + ScheduleLogic.WhenText(change.Value, now) : "") + ".";
+            else nowText = "⛔  Сейчас не игровое время." + (change.HasValue ? " Играть можно будет " + ScheduleLogic.WhenText(change.Value, now) + "." : "");
+
+            var users = cfg.ControlledSids.Select(Util.UserName).ToList();
+            int blocked = cfg.Apps.Count(a => a.Mode == AppMode.Blocked), sched = cfg.Apps.Count(a => a.Mode == AppMode.Schedule);
+            var nowCard = Theme.Card(Color.White, W,
+                new Label { Text = nowText, Font = Theme.F(14, FontStyle.Bold), AutoSize = true, MaximumSize = new Size(Theme.S(W - 40), 0), Margin = new Padding(0, 0, 0, Theme.S(8)) },
+                Theme.Para("Расписание: " + ScheduleLogic.Summary(cfg), W - 40, Theme.Muted),
+                Theme.Para("Под контролем: " + cfg.Apps.Count + " " + Util.Plural(cfg.Apps.Count, "программа", "программы", "программ") +
+                           " (запрещено всегда: " + blocked + ", по расписанию: " + sched + "), " +
+                           cfg.Sites.Count + " " + Util.Plural(cfg.Sites.Count, "сайт", "сайта", "сайтов") + ".", W - 40, Theme.Muted));
+            if (users.Count > 0) nowCard.Controls.Add(Theme.Para("Учётные записи ребёнка: " + string.Join(", ", users), W - 40, Theme.Muted));
+            else nowCard.Controls.Add(Theme.Para("⚠ Не выбрана ни одна учётная запись ребёнка — контроль не действует. Откройте «Настройки».", W - 40, Theme.Red));
+            col.Controls.Add(nowCard);
+
+            // ---- быстрое управление базой игровых сайтов (одной кнопкой)
+            int packCount = Catalog.ActivePackDomains(cfg).Distinct().Count();
+            string packStatus = cfg.GamingSitesPackMode == AppMode.Blocked ? "⛔ Игровые сайты (" + packCount + ") ЗАПРЕЩЕНЫ ВСЕГДА"
+                              : cfg.GamingSitesPackMode == AppMode.Schedule ? "🕒 Игровые сайты (" + packCount + ") работают ПО РАСПИСАНИЮ"
+                              : "✅ База игровых сайтов (" + packCount + ") РАЗРЕШЕНА";
+            Color packBg = cfg.GamingSitesPackMode == AppMode.Blocked ? Theme.RedBg
+                         : cfg.GamingSitesPackMode == AppMode.Schedule ? Theme.OrangeBg : Theme.GreenBg;
+            var packRow = Theme.Row();
+            packRow.Dock = DockStyle.None;
+            Button bpBlock = Theme.Danger("⛔  Запретить все игровые сайты");
+            Button bpSched = Theme.Secondary("🕒  По расписанию");
+            Button bpAllow = Theme.Success("✅  Разрешить игровые сайты");
+            bpBlock.Click += delegate { SetPack(main, AppMode.Blocked); };
+            bpSched.Click += delegate { SetPack(main, AppMode.Schedule); };
+            bpAllow.Click += delegate { SetPack(main, AppMode.Allowed); };
+            packRow.Controls.AddRange(new Control[] { bpBlock, bpSched, bpAllow });
+            col.Controls.Add(Theme.Card(packBg, W,
+                new Label { Text = packStatus, Font = Theme.F(13, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(6)) },
+                Theme.Para("Встроенная база: браузерные и флеш-игры, .io-игры, онлайн-игры, магазины, издатели и облачный гейминг.", W - 40, Theme.Muted, 10f),
+                packRow));
+
+            // ---- быстрые действия
+            col.Controls.Add(Theme.H2("Быстрые действия"));
+            var row = Theme.Row();
+            row.Dock = DockStyle.None;
+            row.MaximumSize = new Size(Theme.S(W + 20), 0);
+            Button add = Theme.Primary("➕  Запретить игру");
+            add.Click += delegate { if (ProgramsPage.AddFromFile(this)) main.Navigate("apps"); };
+            Button sch = Theme.Secondary("🕒  Изменить расписание");
+            sch.Click += delegate { main.Navigate("schedule"); };
+            Button p1 = Theme.Secondary("⏸  Пауза на 1 час");
+            p1.Click += delegate { Pause(main, 1); };
+            Button p3 = Theme.Secondary("⏸  Пауза на 3 часа");
+            p3.Click += delegate { Pause(main, 3); };
+            row.Controls.AddRange(new Control[] { add, sch, p1, p3 });
+            col.Controls.Add(row);
+
+            // ---- последние события
+            col.Controls.Add(Theme.H2("Последние события"));
+            var lv = Theme.List(new[] { "Когда", "Кто", "Что произошло" }, new[] { 150, 130, 560 });
+            lv.Dock = DockStyle.None;
+            lv.Size = new Size(Theme.S(W), Theme.S(260));
+            List<JournalEntry> entries = Journal.ReadLast(7);
+            foreach (JournalEntry e in entries)
+                lv.Items.Add(new ListViewItem(new[] { JournalPage.TimeText(e.Time), e.User, e.Text }));
+            if (entries.Count == 0) lv.Items.Add(new ListViewItem(new[] { "", "", "Событий пока нет" }) { ForeColor = Theme.Muted });
+            Theme.StretchLast(lv);
+            col.Controls.Add(lv);
+            var more = new LinkLabel { Text = "Открыть весь журнал →", AutoSize = true, Margin = new Padding(0, Theme.S(6), 0, 0) };
+            more.LinkClicked += delegate { main.Navigate("journal"); };
+            col.Controls.Add(more);
+        }
+
+        static void SetPack(MainForm main, AppMode m)
+        {
+            ConfigStore.Update(c => c.GamingSitesPackMode = m);
+            Journal.Write(Environment.UserName, "База игровых сайтов: " + Texts.Mode(m));
+            main.Navigate("home");
+        }
+
+        static void Pause(MainForm main, int hours)
+        {
+            DateTime until = DateTime.Now.AddHours(hours);
+            ConfigStore.Update(c => c.PauseUntil = until);
+            Journal.Write(Environment.UserName, "Контроль приостановлен родителем до " + until.ToString("HH:mm"));
+            main.Navigate("home");
+        }
+    }
+
+    // ================================================================= Программы и игры
+    public class ProgramsPage : UserControl
+    {
+        readonly ListView lv;
+
+        public ProgramsPage()
+        {
+            BackColor = Theme.Bg;
+            var bar = Theme.Row();
+            Button bFile = Theme.Primary("➕  Выбрать игру на компьютере…");
+            Button bRun = Theme.Secondary("🖥  Выбрать из запущенных…");
+            Button bPop = Theme.Secondary("⭐  Популярные игры…");
+            Button bEdit = Theme.Secondary("✏  Изменить");
+            Button bDel = Theme.Secondary("🗑  Удалить");
+            bFile.Click += delegate { if (AddFromFile(this)) Reload(); };
+            bRun.Click += delegate { AddFromRunning(); };
+            bPop.Click += delegate { AddPopular(); };
+            bEdit.Click += delegate { EditSelected(); };
+            bDel.Click += delegate { DeleteSelected(); };
+            bar.Controls.AddRange(new Control[] { bFile, bRun, bPop, bEdit, bDel });
+
+            lv = Theme.List(new[] { "Программа", "Что разрешено", "Как узнаём программу", "Добавлено" }, new[] { 250, 230, 420, 170 });
+            lv.DoubleClick += delegate { EditSelected(); };
+            var menu = new ContextMenuStrip { Font = Theme.Base };
+            foreach (AppMode m in new[] { AppMode.Blocked, AppMode.Schedule, AppMode.Allowed })
+            {
+                AppMode mode = m;
+                menu.Items.Add(Texts.Mode(m), null, delegate { SetMode(mode); });
+            }
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("✏ Изменить…", null, delegate { EditSelected(); });
+            menu.Items.Add("🗑 Удалить", null, delegate { DeleteSelected(); });
+            lv.ContextMenuStrip = menu;
+
+            Controls.Add(Theme.Page("Программы и игры",
+                "Здесь вы решаете, какие игры и программы ребёнку можно запускать. Запрещённые программы закрываются сразу после запуска — " +
+                "даже если файл переименовали или скопировали. Чтобы быстро изменить режим, нажмите на строку правой кнопкой мыши.", bar, lv));
+            Reload();
+        }
+
+        void Reload()
+        {
+            Config cfg = ConfigStore.Read();
+            lv.BeginUpdate();
+            lv.Items.Clear();
+            foreach (AppRule r in cfg.Apps.OrderBy(a => a.Mode).ThenBy(a => a.Name))
+            {
+                var it = new ListViewItem(new[]
+                {
+                    r.Name, Texts.Mode(r.Mode), RuleEngine.Describe(r),
+                    (r.Added == DateTime.MinValue ? "" : r.Added.ToString("dd.MM.yyyy")) + (r.AutoDetected ? " · найдена сама" : "")
+                });
+                it.Tag = r.Id;
+                it.BackColor = Texts.ModeBack(r.Mode);
+                it.ToolTipText = r.ExamplePath;
+                lv.Items.Add(it);
+            }
+            if (cfg.Apps.Count == 0)
+                lv.Items.Add(new ListViewItem(new[] { "Список пуст", "", "Нажмите «Выбрать игру на компьютере» или «Популярные игры»", "" }) { ForeColor = Theme.Muted });
+            lv.EndUpdate();
+            Theme.StretchLast(lv);
+        }
+
+        string SelectedId()
+        {
+            if (lv.SelectedItems.Count == 0) return null;
+            return lv.SelectedItems[0].Tag as string;
+        }
+
+        void SetMode(AppMode mode)
+        {
+            string id = SelectedId();
+            if (id == null) return;
+            ConfigStore.Update(c => { foreach (AppRule r in c.Apps) if (r.Id == id) r.Mode = mode; });
+            Reload();
+        }
+
+        void EditSelected()
+        {
+            string id = SelectedId();
+            if (id == null) { Theme.Info(this, "Сначала выберите программу в списке."); return; }
+            AppRule rule = ConfigStore.Read().Apps.FirstOrDefault(r => r.Id == id);
+            if (rule == null) return;
+            using (var f = new RuleEditForm(rule.Clone(), false))
+            {
+                if (f.ShowDialog(this) != DialogResult.OK) return;
+                AppRule edited = f.Rule;
+                ConfigStore.Update(c =>
+                {
+                    int i = c.Apps.FindIndex(r => r.Id == id);
+                    if (i >= 0) c.Apps[i] = edited;
+                });
+            }
+            Reload();
+        }
+
+        void DeleteSelected()
+        {
+            string id = SelectedId();
+            if (id == null) { Theme.Info(this, "Сначала выберите программу в списке."); return; }
+            if (!Theme.Ask(this, "Удалить «" + lv.SelectedItems[0].Text + "» из списка?\nПосле удаления программа больше не будет контролироваться " +
+                                 "(но может снова попасть в список, если её распознают как игру).")) return;
+            ConfigStore.Update(c => c.Apps.RemoveAll(r => r.Id == id));
+            Reload();
+        }
+
+        public static bool AddFromFile(IWin32Window owner)
+        {
+            using (var dlg = new OpenFileDialog())
+            {
+                dlg.Title = "Выберите игру: её ярлык на рабочем столе или файл .exe в папке игры";
+                dlg.Filter = "Программы и ярлыки (*.exe; *.lnk)|*.exe;*.lnk|Все файлы|*.*";
+                dlg.DereferenceLinks = true;
+                dlg.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+                if (dlg.ShowDialog(owner) != DialogResult.OK) return false;
+                string path = dlg.FileName;
+                if (!path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    Theme.Error(owner, "Выбранный файл не является программой (.exe).\n\nЕсли это ярлык Steam или другого магазина, запустите игру " +
+                                       "и воспользуйтесь кнопкой «Выбрать из запущенных».");
+                    return false;
+                }
+                return AddFromPath(owner, path);
+            }
+        }
+
+        public static bool AddFromPath(IWin32Window owner, string path)
+        {
+            if (Util.IsProtectedPath(path))
+            {
+                Theme.Error(owner, "Это системная программа Windows — её нельзя запрещать, иначе компьютер может перестать работать.");
+                return false;
+            }
+            Cursor.Current = Cursors.WaitCursor;
+            FileFacts f = FileInspector.Get(path);
+            if (f == null) { Theme.Error(owner, "Не удалось прочитать файл."); return false; }
+            AppRule rule = RuleEngine.FromFacts(f, AppMode.Blocked, true);
+            Cursor.Current = Cursors.Default;
+            using (var form = new RuleEditForm(rule, true))
+            {
+                if (form.ShowDialog(owner) != DialogResult.OK) return false;
+                AppRule r = form.Rule;
+                ConfigStore.Update(c => c.Apps.Add(r));
+                Journal.Write(Environment.UserName, "Родитель добавил программу «" + r.Name + "»: " + Texts.Mode(r.Mode));
+                return true;
+            }
+        }
+
+        void AddFromRunning()
+        {
+            using (var f = new ProcessPickForm())
+            {
+                if (f.ShowDialog(this) != DialogResult.OK || f.SelectedPath == null) return;
+                if (AddFromPath(this, f.SelectedPath)) Reload();
+            }
+        }
+
+        void AddPopular()
+        {
+            Config cfg = ConfigStore.Read();
+            var items = Catalog.Games.Select(g => new PickItem { Text = g.Name, Tag = g, Exists = cfg.Apps.Any(a => a.Name == g.Name) }).ToList();
+            using (var f = new CatalogPickForm("Популярные игры и магазины игр",
+                "Отметьте игры, которые нужно контролировать. Программа узнаёт их по имени файла и цифровой подписи издателя.",
+                items, new[] { "🕒 Только в игровое время", "⛔ Запрещено всегда" }))
+            {
+                if (f.ShowDialog(this) != DialogResult.OK) return;
+                AppMode mode = f.ModeIndex == 0 ? AppMode.Schedule : AppMode.Blocked;
+                var rules = f.Selected.Cast<CatalogGame>().Select(g => g.ToRule(mode)).ToList();
+                ConfigStore.Update(c => { foreach (AppRule r in rules) if (!c.Apps.Any(a => a.Name == r.Name)) c.Apps.Add(r); });
+            }
+            Reload();
+        }
+    }
+
+    // ================================================================= Сайты
+    public class SitesPage : UserControl
+    {
+        readonly ListView lv;
+        readonly TextBox input;
+        readonly ComboBox mode;
+        readonly Label packTitle;
+        readonly Panel packCard;
+        readonly Dictionary<string, CheckBox> catChecks = new Dictionary<string, CheckBox>();
+        bool loadingCats;
+
+        public SitesPage()
+        {
+            BackColor = Theme.Bg;
+            var top = Theme.Column();
+            top.Dock = DockStyle.Fill;
+
+            // ---- Встроенная база игровых сайтов (одной кнопкой)
+            var packRow = Theme.Row();
+            packRow.Dock = DockStyle.None;
+            Button bpBlock = Theme.Danger("⛔  Запретить все игровые сайты");
+            Button bpSched = Theme.Secondary("🕒  По расписанию");
+            Button bpAllow = Theme.Success("✅  Разрешить все игровые сайты");
+            bpBlock.Click += delegate { SetPackMode(AppMode.Blocked); };
+            bpSched.Click += delegate { SetPackMode(AppMode.Schedule); };
+            bpAllow.Click += delegate { SetPackMode(AppMode.Allowed); };
+            packRow.Controls.AddRange(new Control[] { bpBlock, bpSched, bpAllow });
+
+            packTitle = new Label { Font = Theme.F(13, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(4)) };
+            var catsRow = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = true,
+                AutoSize = true,
+                MaximumSize = new Size(Theme.S(880), 0),
+                Margin = new Padding(0, Theme.S(4), 0, Theme.S(4))
+            };
+            foreach (SiteCategory cat in Catalog.SiteCategories)
+            {
+                string cid = cat.Id;
+                var cb = new CheckBox
+                {
+                    Text = cat.Name + " (" + cat.Domains.Length + ")",
+                    AutoSize = true,
+                    Font = Theme.F(9.5f),
+                    Margin = new Padding(0, 0, Theme.S(14), Theme.S(4))
+                };
+                cb.CheckedChanged += delegate { if (!loadingCats) SaveCategories(); };
+                catChecks[cid] = cb;
+                catsRow.Controls.Add(cb);
+            }
+            packCard = Theme.Card(Theme.OrangeBg, 860, packTitle, packRow, catsRow);
+            top.Controls.Add(packCard);
+
+            var addRow = Theme.Row();
+            addRow.Controls.Add(new Label { Text = "Свой сайт:", AutoSize = true, Margin = new Padding(0, Theme.S(8), Theme.S(6), 0) });
+            input = new TextBox { Width = Theme.S(280), Font = Theme.F(12), Margin = new Padding(0, Theme.S(3), Theme.S(10), 0) };
+            mode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = Theme.S(240), Font = Theme.F(11), Margin = new Padding(0, Theme.S(4), Theme.S(10), 0) };
+            mode.Items.Add(Texts.Site(SiteMode.Blocked));
+            mode.Items.Add(Texts.Site(SiteMode.Schedule));
+            mode.SelectedIndex = 0;
+            Button add = Theme.Primary("➕  Добавить сайт");
+            add.Click += delegate { AddSite(); };
+            input.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; AddSite(); } };
+            addRow.Controls.AddRange(new Control[] { input, mode, add });
+
+            var bar = Theme.Row();
+            Button pop = Theme.Secondary("⭐  Выбрать отдельные сайты…");
+            Button toggle = Theme.Secondary("🔁  Сменить режим");
+            Button del = Theme.Secondary("🗑  Удалить");
+            pop.Click += delegate { AddPopular(); };
+            toggle.Click += delegate { Toggle(); };
+            del.Click += delegate { Delete(); };
+            bar.Controls.AddRange(new Control[] { pop, toggle, del });
+            top.Controls.Add(addRow);
+            top.Controls.Add(bar);
+
+            lv = Theme.List(new[] { "Дополнительный сайт", "Что разрешено", "Добавлен" }, new[] { 340, 280, 300 });
+            lv.DoubleClick += delegate { Toggle(); };
+            Controls.Add(Theme.Page("Игровые сайты",
+                "Встроенная база из " + Catalog.TotalPackDomains() + " игровых сайтов (браузерные, флеш, .io, онлайн-игры, магазины, издатели и облачный гейминг) " +
+                "управляется одной кнопкой и через расписание. Ниже можно добавить любые свои сайты.", top, lv));
+            Reload();
+        }
+
+        void SetPackMode(AppMode m)
+        {
+            ConfigStore.Update(c => c.GamingSitesPackMode = m);
+            Journal.Write(Environment.UserName, "База игровых сайтов: " + Texts.Mode(m));
+            Reload();
+        }
+
+        void SaveCategories()
+        {
+            var disabled = catChecks.Where(kv => !kv.Value.Checked).Select(kv => kv.Key).ToList();
+            ConfigStore.Update(c => c.DisabledSiteCategories = disabled);
+            ReloadPackHeader(ConfigStore.Read());
+        }
+
+        void ReloadPackHeader(Config cfg)
+        {
+            loadingCats = true;
+            var dis = new HashSet<string>(cfg.DisabledSiteCategories, StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in catChecks) kv.Value.Checked = !dis.Contains(kv.Key);
+            int cnt = Catalog.ActivePackDomains(cfg).Distinct().Count();
+            packTitle.Text = cfg.GamingSitesPackMode == AppMode.Blocked
+                ? "⛔ Встроенная база игровых сайтов (" + cnt + " доменов): ЗАПРЕЩЕНА ВСЕГДА"
+                : cfg.GamingSitesPackMode == AppMode.Schedule
+                    ? "🕒 Встроенная база игровых сайтов (" + cnt + " доменов): ПО РАСПИСАНИЮ"
+                    : "✅ Встроенная база игровых сайтов (" + cnt + " доменов): РАЗРЕШЕНА (отключена)";
+            packCard.BackColor = cfg.GamingSitesPackMode == AppMode.Blocked ? Theme.RedBg
+                               : cfg.GamingSitesPackMode == AppMode.Schedule ? Theme.OrangeBg : Theme.GreenBg;
+            loadingCats = false;
+        }
+
+        void Reload()
+        {
+            Config cfg = ConfigStore.Read();
+            ReloadPackHeader(cfg);
+            lv.BeginUpdate();
+            lv.Items.Clear();
+            foreach (SiteRule s in cfg.Sites.OrderBy(x => x.Mode).ThenBy(x => x.Domain))
+            {
+                var it = new ListViewItem(new[]
+                {
+                    s.Domain, Texts.Site(s.Mode),
+                    (s.Added == DateTime.MinValue ? "" : s.Added.ToString("dd.MM.yyyy")) + (s.AutoDetected ? " · найден сам (по клавишам WASD)" : "")
+                });
+                it.Tag = s.Domain;
+                it.BackColor = s.Mode == SiteMode.Blocked ? Theme.RedBg : Theme.OrangeBg;
+                lv.Items.Add(it);
+            }
+            if (cfg.Sites.Count == 0) lv.Items.Add(new ListViewItem(new[] { "Дополнительных сайтов нет", "", "Действует встроенная база выше" }) { ForeColor = Theme.Muted });
+            lv.EndUpdate();
+            Theme.StretchLast(lv);
+        }
+
+        void AddSite()
+        {
+            string d = Util.NormalizeDomain(input.Text);
+            if (d == null) { Theme.Error(this, "Не похоже на адрес сайта. Пример правильного адреса: roblox.com"); return; }
+            SiteMode m = mode.SelectedIndex == 0 ? SiteMode.Blocked : SiteMode.Schedule;
+            ConfigStore.Update(c =>
+            {
+                c.Sites.RemoveAll(s => s.Domain == d);
+                c.Sites.Add(new SiteRule { Domain = d, Mode = m, Added = DateTime.Now });
+            });
+            input.Clear();
+            Reload();
+        }
+
+        string Selected() { return lv.SelectedItems.Count == 0 ? null : lv.SelectedItems[0].Tag as string; }
+
+        void Toggle()
+        {
+            string d = Selected();
+            if (d == null) { Theme.Info(this, "Сначала выберите сайт в списке."); return; }
+            ConfigStore.Update(c =>
+            {
+                foreach (SiteRule s in c.Sites) if (s.Domain == d) s.Mode = s.Mode == SiteMode.Blocked ? SiteMode.Schedule : SiteMode.Blocked;
+            });
+            Reload();
+        }
+
+        void Delete()
+        {
+            string d = Selected();
+            if (d == null) { Theme.Info(this, "Сначала выберите сайт в списке."); return; }
+            if (!Theme.Ask(this, "Разблокировать и удалить из списка сайт " + d + "?")) return;
+            ConfigStore.Update(c => c.Sites.RemoveAll(s => s.Domain == d));
+            Reload();
+        }
+
+        void AddPopular()
+        {
+            Config cfg = ConfigStore.Read();
+            var items = Catalog.Sites.Select(s => new PickItem { Text = s, Tag = s, Exists = cfg.Sites.Any(x => x.Domain == s) }).ToList();
+            using (var f = new CatalogPickForm("Популярные игровые сайты", "Отметьте сайты, которые нужно контролировать.", items,
+                new[] { "🕒 Только в игровое время", "⛔ Заблокирован всегда" }))
+            {
+                if (f.ShowDialog(this) != DialogResult.OK) return;
+                SiteMode m = f.ModeIndex == 0 ? SiteMode.Schedule : SiteMode.Blocked;
+                var list = f.Selected.Cast<string>().ToList();
+                ConfigStore.Update(c =>
+                {
+                    foreach (string s in list)
+                        if (!c.Sites.Any(x => x.Domain == s)) c.Sites.Add(new SiteRule { Domain = s, Mode = m, Added = DateTime.Now });
+                });
+            }
+            Reload();
+        }
+    }
+
+    // ================================================================= Расписание
+    public class SchedulePage : UserControl
+    {
+        readonly ListView lv;
+        readonly WeekView week;
+        readonly CheckBox warn;
+        bool loading;
+
+        public SchedulePage()
+        {
+            BackColor = Theme.Bg;
+            var bar = Theme.Row();
+            Button addAllow = Theme.Primary("➕  Разрешить игровое время");
+            Button addBlock = Theme.Danger("⛔  Запретить по расписанию");
+            Button edit = Theme.Secondary("✏  Изменить");
+            Button del = Theme.Secondary("🗑  Удалить");
+            addAllow.Click += delegate { Add(false); };
+            addBlock.Click += delegate { Add(true); };
+            edit.Click += delegate { Edit(); };
+            del.Click += delegate { Delete(); };
+            bar.Controls.AddRange(new Control[] { addAllow, addBlock, edit, del });
+
+            var body = new TableLayoutPanel { ColumnCount = 1, RowCount = 4 };
+            body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute, Theme.S(190)));
+            body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            lv = Theme.List(new[] { "Действие", "Дни недели", "Время", "Длительность" }, new[] { 250, 240, 250, 140 });
+            lv.DoubleClick += delegate { Edit(); };
+            body.Controls.Add(lv, 0, 0);
+            body.Controls.Add(Theme.H2("Сетка недели (зелёным — можно играть, красным — запрещено):"), 0, 1);
+            week = new WeekView { Dock = DockStyle.Fill, MinimumSize = new Size(0, Theme.S(240)) };
+            body.Controls.Add(week, 0, 2);
+            warn = new CheckBox { Text = "Предупреждать ребёнка за 5 минут до конца игрового времени", AutoSize = true, Margin = new Padding(0, Theme.S(8), 0, 0) };
+            warn.CheckedChanged += delegate
+            {
+                if (loading) return;
+                bool v = warn.Checked;
+                ConfigStore.Update(c => c.WarnBeforeEnd = v);
+            };
+            body.Controls.Add(warn, 0, 3);
+
+            Controls.Add(Theme.Page("Расписание для игр и игровых сайтов",
+                "Вы можете задать часы, когда играть МОЖНО, и часы, когда игры и игровые сайты ЗАПРЕЩЕНЫ (например, Пн–Вт 09:00–18:00 во время учёбы). " +
+                "Явный запрет всегда главнее разрешения.", bar, body));
+            Reload();
+        }
+
+        void Reload()
+        {
+            loading = true;
+            Config cfg = ConfigStore.Read();
+            lv.BeginUpdate();
+            lv.Items.Clear();
+            for (int i = 0; i < cfg.Schedule.Count; i++)
+            {
+                TimeSlot s = cfg.Schedule[i];
+                int d = ScheduleLogic.Duration(s);
+                var it = new ListViewItem(new[]
+                {
+                    ScheduleLogic.ActionText(s),
+                    ScheduleLogic.DaysText(s.DaysMask), ScheduleLogic.TimeRange(s),
+                    ((d / 60 > 0 ? d / 60 + " ч " : "") + (d % 60 > 0 ? d % 60 + " мин" : "")).Trim()
+                });
+                it.Tag = i;
+                it.BackColor = s.IsBlock ? Theme.RedBg : Theme.GreenBg;
+                lv.Items.Add(it);
+            }
+            if (cfg.Schedule.Count == 0)
+                lv.Items.Add(new ListViewItem(new[] { "Расписание не задано", "", "Игры «по расписанию» запрещены всегда", "" }) { ForeColor = Theme.Muted });
+            lv.EndUpdate();
+            Theme.StretchLast(lv);
+            week.Cfg = cfg;
+            week.Invalidate();
+            warn.Checked = cfg.WarnBeforeEnd;
+            loading = false;
+        }
+
+        int SelectedIndex() { return lv.SelectedItems.Count == 0 || !(lv.SelectedItems[0].Tag is int) ? -1 : (int)lv.SelectedItems[0].Tag; }
+
+        void Add(bool isBlock)
+        {
+            var slot = isBlock
+                ? new TimeSlot { DaysMask = 0x03, FromMin = 9 * 60, ToMin = 18 * 60, IsBlock = true, Target = ScheduleTarget.Both }
+                : new TimeSlot { DaysMask = 0x1F, FromMin = 16 * 60, ToMin = 18 * 60, IsBlock = false, Target = ScheduleTarget.Both };
+            using (var f = new ScheduleEditForm(slot))
+            {
+                if (f.ShowDialog(this) != DialogResult.OK) return;
+                TimeSlot s = f.Slot;
+                ConfigStore.Update(c => c.Schedule.Add(s));
+            }
+            Reload();
+        }
+
+        void Edit()
+        {
+            int i = SelectedIndex();
+            if (i < 0) { Theme.Info(this, "Сначала выберите строку в списке."); return; }
+            Config cfg = ConfigStore.Read();
+            if (i >= cfg.Schedule.Count) return;
+            TimeSlot old = cfg.Schedule[i];
+            using (var f = new ScheduleEditForm(new TimeSlot { DaysMask = old.DaysMask, FromMin = old.FromMin, ToMin = old.ToMin, IsBlock = old.IsBlock, Target = old.Target }))
+            {
+                if (f.ShowDialog(this) != DialogResult.OK) return;
+                TimeSlot s = f.Slot;
+                ConfigStore.Update(c => { if (i < c.Schedule.Count) c.Schedule[i] = s; });
+            }
+            Reload();
+        }
+
+        void Delete()
+        {
+            int i = SelectedIndex();
+            if (i < 0) { Theme.Info(this, "Сначала выберите строку в списке."); return; }
+            if (!Theme.Ask(this, "Удалить это игровое время?")) return;
+            ConfigStore.Update(c => { if (i < c.Schedule.Count) c.Schedule.RemoveAt(i); });
+            Reload();
+        }
+    }
+
+    /// <summary>Наглядная сетка недели: зелёным отмечено игровое время.</summary>
+    public class WeekView : Control
+    {
+        public Config Cfg;
+
+        public WeekView()
+        {
+            DoubleBuffered = true;
+            ResizeRedraw = true;
+            BackColor = Color.White;
+            Font = Theme.F(10);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Color.White);
+            if (Cfg == null) return;
+            int left = Theme.S(48), top = Theme.S(28), right = Theme.S(14);
+            int rowH = Math.Max(Theme.S(22), Math.Min(Theme.S(40), (Height - top - Theme.S(8)) / 7));
+            float gridW = Width - left - right;
+            float hourW = gridW / 24f;
+            DateTime now = DateTime.Now;
+            int today = ScheduleLogic.DayIndex(now.DayOfWeek);
+
+            using (var muted = new SolidBrush(Theme.Muted))
+            using (var textB = new SolidBrush(Theme.Text))
+            using (var bgB = new SolidBrush(Color.FromArgb(238, 241, 246)))
+            using (var greenB = new SolidBrush(Color.FromArgb(76, 175, 80)))
+            using (var redBlockB = new SolidBrush(Color.FromArgb(229, 115, 115)))
+            using (var linePen = new Pen(Color.FromArgb(255, 255, 255), 1))
+            {
+                for (int h = 0; h <= 24; h += 2)
+                {
+                    string t = h.ToString("00");
+                    SizeF sz = g.MeasureString(t, Font);
+                    g.DrawString(t, Font, muted, left + h * hourW - sz.Width / 2, Theme.S(4));
+                }
+                for (int d = 0; d < 7; d++)
+                {
+                    float y = top + d * rowH;
+                    var rowRect = new RectangleF(left, y + 3, gridW, rowH - 6);
+                    g.FillRectangle(bgB, rowRect);
+                    g.DrawString(ScheduleLogic.DayShort[d], d == today ? Theme.F(10, FontStyle.Bold) : Font, d >= 5 ? muted : textB, Theme.S(8), y + rowH / 2f - Theme.S(9));
+
+                    int start = -1;
+                    int prevState = 0; // 0=neutral, 1=allow(green), 2=block(red)
+                    for (int m = 0; m <= 24 * 60; m += 5)
+                    {
+                        int st = 0;
+                        if (m < 24 * 60)
+                        {
+                            bool blk = Cfg.Schedule.Any(s => s.IsBlock && ScheduleLogic.InSlot(s, d, m));
+                            bool alw = Cfg.Schedule.Any(s => !s.IsBlock && ScheduleLogic.InSlot(s, d, m));
+                            st = blk ? 2 : (alw ? 1 : 0);
+                        }
+                        if (st != prevState)
+                        {
+                            if (prevState != 0 && start >= 0)
+                                g.FillRectangle(prevState == 2 ? redBlockB : greenB, left + start / 60f * hourW, y + 3, (m - start) / 60f * hourW, rowH - 6);
+                            start = st != 0 ? m : -1;
+                            prevState = st;
+                        }
+                    }
+                    for (int h = 1; h < 24; h++) g.DrawLine(linePen, left + h * hourW, y + 3, left + h * hourW, y + rowH - 3);
+                }
+                float nx = left + (now.Hour * 60 + now.Minute) / 60f * hourW;
+                float ny = top + today * rowH;
+                using (var red = new Pen(Theme.Red, Theme.S(3)))
+                    g.DrawLine(red, nx, ny, nx, ny + rowH);
+                using (var redB = new SolidBrush(Theme.Red))
+                    g.DrawString("сейчас", Theme.F(8.5f), redB, nx + 3, ny + rowH - Theme.S(4));
+            }
+        }
+    }
+
+    // ================================================================= Журнал
+    public class JournalPage : UserControl
+    {
+        readonly ListView lv;
+
+        public static string TimeText(DateTime t)
+        {
+            if (t.Date == DateTime.Today) return "сегодня " + t.ToString("HH:mm");
+            if (t.Date == DateTime.Today.AddDays(-1)) return "вчера " + t.ToString("HH:mm");
+            return t.ToString("dd.MM.yyyy HH:mm");
+        }
+
+        public JournalPage()
+        {
+            BackColor = Theme.Bg;
+            var bar = Theme.Row();
+            Button refresh = Theme.Secondary("🔄  Обновить");
+            Button clear = Theme.Secondary("🗑  Очистить журнал");
+            refresh.Click += delegate { Reload(); };
+            clear.Click += delegate
+            {
+                if (!Theme.Ask(this, "Очистить журнал событий?")) return;
+                Journal.Clear();
+                Journal.Write(Environment.UserName, "Журнал очищен родителем");
+                Reload();
+            };
+            bar.Controls.AddRange(new Control[] { refresh, clear });
+            lv = Theme.List(new[] { "Когда", "Учётная запись", "Что произошло" }, new[] { 170, 160, 700 });
+            Controls.Add(Theme.Page("Журнал событий",
+                "Здесь видно, какие игры пытался запустить ребёнок и что сделала программа. Если игра была закрыта по ошибке, " +
+                "откройте «Программы и игры» и выберите для неё «✅ Разрешено всегда».", bar, lv));
+            Reload();
+        }
+
+        void Reload()
+        {
+            lv.BeginUpdate();
+            lv.Items.Clear();
+            List<JournalEntry> list = Journal.ReadLast(500);
+            foreach (JournalEntry e in list)
+            {
+                var it = new ListViewItem(new[] { TimeText(e.Time), e.User, e.Text });
+                if (e.Text.StartsWith("Обнаружена") || e.Text.StartsWith("Закрыта")) it.BackColor = Theme.RedBg;
+                else if (e.Text.Contains("неверн") || e.Text.Contains("неудачн") || e.Text.Contains("отключена")) it.BackColor = Theme.OrangeBg;
+                lv.Items.Add(it);
+            }
+            if (list.Count == 0) lv.Items.Add(new ListViewItem(new[] { "", "", "Событий пока нет" }) { ForeColor = Theme.Muted });
+            lv.EndUpdate();
+            Theme.StretchLast(lv);
+        }
+    }
+
+    // ================================================================= Настройки
+    public class SettingsPage : UserControl
+    {
+        readonly CheckedListBox users;
+        readonly CheckBox wasd, doh;
+        readonly ComboBox sens, action, detMode;
+        readonly Label adminWarn;
+        readonly List<UserAccount> accounts;
+        bool loading = true;
+
+        public SettingsPage(MainForm main)
+        {
+            BackColor = Theme.Bg;
+            const int W = 860;
+            Config cfg = ConfigStore.Read();
+            var col = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
+            Controls.Add(col);
+            col.Controls.Add(Theme.Title("Настройки"));
+
+            // ---- пользователи
+            col.Controls.Add(Theme.H2("👤  Учётные записи ребёнка"));
+            col.Controls.Add(Theme.Hint("Ограничения действуют только для отмеченных пользователей Windows.", W));
+            users = new CheckedListBox { Width = Theme.S(W), Height = Theme.S(120), CheckOnClick = true, Font = Theme.F(12), BorderStyle = BorderStyle.FixedSingle };
+            accounts = Accounts.List();
+            foreach (string sid in cfg.ControlledSids)
+                if (!accounts.Any(a => a.Sid == sid)) accounts.Add(new UserAccount { Sid = sid, Name = Util.UserName(sid) });
+            foreach (UserAccount a in accounts) users.Items.Add(a, cfg.ControlledSids.Contains(a.Sid));
+            users.ItemCheck += delegate { BeginInvoke((MethodInvoker)SaveUsers); };
+            col.Controls.Add(users);
+            adminWarn = Theme.Para("", W, Theme.Orange, 10.5f);
+            col.Controls.Add(adminWarn);
+
+            // ---- WASD
+            col.Controls.Add(Theme.H2("⌨  Распознавание игр по клавишам W, A, S, D"));
+            col.Controls.Add(Theme.Hint("В большинстве компьютерных игр персонаж управляется клавишами W, A, S, D. Если ребёнок запустил игру, которой нет в списке " +
+                                        "(например, переименовал её или скачал новую), программа заметит характерные нажатия и закроет игру. " +
+                                        "Набираемый текст не записывается и никуда не передаётся.", W));
+            wasd = new CheckBox { Text = "Включить распознавание игр", AutoSize = true, Checked = cfg.WasdEnabled, Margin = new Padding(0, 0, 0, Theme.S(8)) };
+            col.Controls.Add(wasd);
+            sens = Combo(col, "Чувствительность:", new[] { "Низкая — только явные случаи", "Средняя (рекомендуется)", "Высокая — срабатывает быстрее" }, cfg.WasdSensitivity);
+            action = Combo(col, "Что делать с найденной игрой:", new[] { "Закрыть и добавить в список запрещённых (рекомендуется)", "Только закрыть", "Ничего не делать, только записать в журнал" }, cfg.DetectAction);
+            detMode = Combo(col, "Найденные игры добавлять как:", new[] { "⛔ Запрещено всегда", "🕒 Можно только в игровое время" }, cfg.DetectedMode == AppMode.Schedule ? 1 : 0);
+            wasd.CheckedChanged += delegate { Save(); };
+            sens.SelectedIndexChanged += delegate { Save(); };
+            action.SelectedIndexChanged += delegate { Save(); };
+            detMode.SelectedIndexChanged += delegate { Save(); };
+
+            // ---- защита
+            col.Controls.Add(Theme.H2("🔒  Защита"));
+            doh = new CheckBox
+            {
+                Text = "Не давать браузерам обходить блокировку сайтов («защищённый DNS»)",
+                AutoSize = true,
+                Checked = cfg.BlockDoh,
+                Margin = new Padding(0, 0, 0, Theme.S(8))
+            };
+            doh.CheckedChanged += delegate { Save(); };
+            col.Controls.Add(doh);
+            Button pwd = Theme.Secondary("🔑  Сменить пароль родителя");
+            pwd.Click += delegate { using (var f = new ChangePasswordForm(false)) f.ShowDialog(this); };
+            col.Controls.Add(pwd);
+            col.Controls.Add(Theme.Para(
+                "Как устроена защита:\n" +
+                "• программа работает как системная служба Windows — её нельзя закрыть через Диспетчер задач или остановить в «Службах»;\n" +
+                "• если службу всё же завершить принудительно, Windows сразу запустит её снова; работает и в безопасном режиме;\n" +
+                "• файлы и настройки защищены — без прав администратора их нельзя изменить или удалить;\n" +
+                "• удалить программу можно только здесь, зная пароль родителя.\n\n" +
+                "Важно: учётная запись ребёнка должна быть «Стандартной», а учётная запись родителя — защищена паролем Windows. " +
+                "Иначе ребёнок с правами администратора сможет обойти любую защиту.", W, Theme.Muted, 10.5f));
+
+            // ---- удаление
+            col.Controls.Add(Theme.H2("🗑  Удаление программы"));
+            Button un = Theme.Danger("Удалить родительский контроль с компьютера");
+            un.Click += delegate { Uninstall(); };
+            col.Controls.Add(un);
+
+            UpdateAdminWarning();
+            loading = false;
+        }
+
+        ComboBox Combo(FlowLayoutPanel col, string label, string[] items, int index)
+        {
+            col.Controls.Add(new Label { Text = label, AutoSize = true, Margin = new Padding(0, Theme.S(4), 0, Theme.S(2)) });
+            var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = Theme.S(520), Font = Theme.Base, Margin = new Padding(0, 0, 0, Theme.S(8)) };
+            cb.Items.AddRange(items);
+            cb.SelectedIndex = Math.Max(0, Math.Min(items.Length - 1, index));
+            col.Controls.Add(cb);
+            return cb;
+        }
+
+        void Save()
+        {
+            if (loading) return;
+            bool w = wasd.Checked, d = doh.Checked;
+            int s = sens.SelectedIndex, a = action.SelectedIndex;
+            AppMode m = detMode.SelectedIndex == 1 ? AppMode.Schedule : AppMode.Blocked;
+            ConfigStore.Update(c =>
+            {
+                c.WasdEnabled = w; c.WasdSensitivity = s; c.DetectAction = a; c.DetectedMode = m; c.BlockDoh = d;
+            });
+        }
+
+        void SaveUsers()
+        {
+            UpdateAdminWarning();
+            if (loading) return;
+            var sids = users.CheckedItems.Cast<UserAccount>().Select(u => u.Sid).ToList();
+            ConfigStore.Update(c => c.ControlledSids = sids);
+        }
+
+        void UpdateAdminWarning()
+        {
+            var admins = users.CheckedItems.Cast<UserAccount>().Where(a => a.IsAdmin).Select(a => a.Name).ToList();
+            if (users.CheckedItems.Count == 0) adminWarn.Text = "⚠ Не отмечено ни одной учётной записи — контроль сейчас не действует.";
+            else if (admins.Count > 0)
+                adminWarn.Text = "⚠ «" + string.Join("», «", admins) + "» — администратор. Сделайте эту учётную запись «Стандартной» " +
+                                 "(Параметры → Учётные записи → Семья и другие пользователи), иначе ребёнок сможет обойти защиту.";
+            else adminWarn.Text = "";
+        }
+
+        void Uninstall()
+        {
+            using (var p = new PasswordPromptForm("Удаление программы", "Для удаления введите пароль родителя. После удаления все ограничения будут сняты."))
+            {
+                if (p.ShowDialog(this) != DialogResult.OK) return;
+                if (!Password.Check(ConfigStore.Read(), p.Value)) { Theme.Error(this, "Неверный пароль."); return; }
+                if (!Theme.Ask(this, "Точно удалить родительский контроль? Все ограничения будут сняты.")) return;
+                Cursor.Current = Cursors.WaitCursor;
+                string err = Installer.Uninstall(p.Value, delegate { });
+                Cursor.Current = Cursors.Default;
+                if (err != null) { Theme.Error(this, err); return; }
+                Theme.Info(this, "Программа удалена. Все ограничения сняты.");
+                Application.Exit();
+            }
+        }
+    }
+}

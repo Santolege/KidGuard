@@ -1,0 +1,22 @@
+# Собранные бинарники публикуются в GitHub Releases
+bin/
+*.exe
+*.apk
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+
+# Временные файлы
+demo-data/
+demo-admin/
+e2e-tmp*/
+out.txt
+err.txt
+*.log
+*.bak
+*.tmp

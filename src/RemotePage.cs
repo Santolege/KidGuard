@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace KidGuard
+{
+    // ================================================================= Удалённый доступ (QR, Wi-Fi и Интернет)
+    public class RemotePage : UserControl
+    {
+        readonly CheckBox enabled;
+        readonly TextBox devName, relayUrl;
+        readonly NumericUpDown lanPort;
+        readonly PictureBox qrBox;
+        readonly Label qrInfo;
+        readonly TextBox qrCodeText;
+        readonly ListView clientsLv;
+        Bitmap lastQr;
+        string lastPayload;
+        bool loading = true;
+
+        public RemotePage()
+        {
+            BackColor = Theme.Bg;
+            const int W = 860;
+            Config cfg = ConfigStore.Read();
+
+            var col = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
+            Controls.Add(col);
+            col.Controls.Add(Theme.Title("Удалённый доступ (телефон и суперадминистратор)"));
+            col.Controls.Add(Theme.Hint("Вы можете менять любые настройки этой программы с телефона родителя (Android) или с компьютера суперадминистратора (Windows). " +
+                                        "Подключение происходит один раз по одноразовому QR-коду. Синхронизация работает как по домашнему Wi-Fi, так и через интернет.", W));
+
+            // ---- Карточка 1: Генерация одноразового QR-кода
+            col.Controls.Add(Theme.H2("1. Подключить новое устройство (одноразовый QR-код)"));
+            var btnRow = Theme.Row();
+            btnRow.Dock = DockStyle.None;
+            Button bParent = Theme.Primary("📱  QR-код для телефона родителя (Android)");
+            Button bSuper = Theme.Success("🛡  QR-код для суперадминистратора (Windows)");
+            bParent.Click += delegate { GenerateQr("parent"); };
+            bSuper.Click += delegate { GenerateQr("superadmin"); };
+            btnRow.Controls.Add(bParent);
+            btnRow.Controls.Add(bSuper);
+            col.Controls.Add(btnRow);
+
+            var qrPanel = new FlowLayoutPanel
+            {
+                BackColor = Color.White,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                AutoSize = true,
+                Padding = new Padding(Theme.S(18)),
+                Margin = new Padding(0, Theme.S(6), 0, Theme.S(12)),
+                MinimumSize = new Size(Theme.S(W), Theme.S(260))
+            };
+            qrBox = new PictureBox
+            {
+                Size = new Size(Theme.S(230), Theme.S(230)),
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = Color.FromArgb(248, 249, 252),
+                BorderStyle = BorderStyle.FixedSingle,
+                Margin = new Padding(0, 0, Theme.S(20), 0)
+            };
+            var qrRight = Theme.Column();
+            qrInfo = Theme.Para("Нажмите одну из кнопок выше, чтобы создать одноразовый QR-код.\n\n" +
+                                "• Код действует 15 минут и работает только один раз — после сканирования он сразу сгорает.\n" +
+                                "• Отсканируйте QR-код в приложении KidGuard на Android или в программе KidGuardAdmin на Windows.", 560, Theme.Muted, 10.5f);
+            qrRight.Controls.Add(qrInfo);
+            qrCodeText = new TextBox
+            {
+                ReadOnly = true,
+                Width = Theme.S(550),
+                Font = Theme.F(9.5f),
+                Margin = new Padding(0, Theme.S(4), 0, Theme.S(8)),
+                Visible = false
+            };
+            qrRight.Controls.Add(qrCodeText);
+            var qrActions = Theme.Row();
+            qrActions.Dock = DockStyle.None;
+            Button bCopy = Theme.Secondary("📋  Скопировать код");
+            Button bSave = Theme.Secondary("💾  Сохранить QR как PNG");
+            bCopy.Click += delegate
+            {
+                if (Util.Empty(lastPayload)) { Theme.Info(this, "Сначала создайте QR-код."); return; }
+                Clipboard.SetText(lastPayload);
+                Theme.Info(this, "Одноразовый код подключения скопирован в буфер обмена.");
+            };
+            bSave.Click += delegate
+            {
+                if (lastQr == null) { Theme.Info(this, "Сначала создайте QR-код."); return; }
+                using (var sfd = new SaveFileDialog { Filter = "Изображение PNG|*.png", FileName = "KidGuard-QR.png" })
+                    if (sfd.ShowDialog(this) == DialogResult.OK) lastQr.Save(sfd.FileName, ImageFormat.Png);
+            };
+            qrActions.Controls.Add(bCopy);
+            qrActions.Controls.Add(bSave);
+            qrRight.Controls.Add(qrActions);
+            qrPanel.Controls.Add(qrBox);
+            qrPanel.Controls.Add(qrRight);
+            col.Controls.Add(qrPanel);
+
+            // ---- Карточка 2: Подключённые устройства
+            col.Controls.Add(Theme.H2("2. Подключённые устройства"));
+            clientsLv = Theme.List(new[] { "Устройство", "Права", "Подключено", "Последняя синхронизация" }, new[] { 260, 180, 190, 210 });
+            clientsLv.Dock = DockStyle.None;
+            clientsLv.Size = new Size(Theme.S(W), Theme.S(165));
+            col.Controls.Add(clientsLv);
+            var cRow = Theme.Row();
+            cRow.Dock = DockStyle.None;
+            Button bRefresh = Theme.Secondary("🔄  Обновить список");
+            Button bRevoke = Theme.Danger("🚫  Отключить выбранное устройство");
+            bRefresh.Click += delegate { ReloadClients(); };
+            bRevoke.Click += delegate { RevokeSelected(); };
+            cRow.Controls.Add(bRefresh);
+            cRow.Controls.Add(bRevoke);
+            col.Controls.Add(cRow);
+
+            // ---- Карточка 3: Настройки сети (Wi-Fi и Интернет)
+            col.Controls.Add(Theme.H2("3. Настройки связи (домашний Wi-Fi и Интернет)"));
+            enabled = new CheckBox { Text = "Разрешить удалённое управление этим компьютером", Checked = cfg.RemoteEnabled, AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(8)) };
+            col.Controls.Add(enabled);
+
+            col.Controls.Add(new Label { Text = "Название этого компьютера (будет видно на телефоне и у суперадминистратора):", AutoSize = true });
+            devName = new TextBox { Text = cfg.DeviceName, Width = Theme.S(420), Font = Theme.Base, Margin = new Padding(0, Theme.S(2), 0, Theme.S(8)) };
+            col.Controls.Add(devName);
+
+            string lanIp = LanHelper.GetPrimaryLanIp();
+            col.Controls.Add(Theme.Para("Адрес в домашней сети Wi-Fi: http://" + lanIp + ":" + cfg.LanPort +
+                                        "  (можно открыть прямо в браузере телефона на Android, если вы дома)", W, Theme.Accent, 10.5f));
+
+            var portRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, Theme.S(8)) };
+            portRow.Controls.Add(new Label { Text = "Порт для Wi-Fi:", AutoSize = true, Margin = new Padding(0, Theme.S(5), Theme.S(8), 0) });
+            lanPort = new NumericUpDown { Minimum = 1024, Maximum = 65535, Value = cfg.LanPort, Width = Theme.S(100), Font = Theme.Base };
+            portRow.Controls.Add(lanPort);
+            col.Controls.Add(portRow);
+
+            col.Controls.Add(new Label { Text = "Адрес сервера синхронизации через Интернет (Relay URL, необязательно):", AutoSize = true });
+            relayUrl = new TextBox { Text = cfg.RelayUrl, Width = Theme.S(600), Font = Theme.Base, Margin = new Padding(0, Theme.S(2), 0, Theme.S(4)) };
+            col.Controls.Add(relayUrl);
+            col.Controls.Add(Theme.Hint("Если указать адрес сервера ретрансляции (из папки relay/server.js, запущенного в интернете), " +
+                                        "синхронизация будет работать даже вдали от дома. Все данные шифруются сквозным шифрованием AES-256 — сервер их не видит.", W));
+
+            Button bSaveNet = Theme.Primary("💾  Сохранить сетевые настройки");
+            bSaveNet.Click += delegate { SaveNetwork(); };
+            col.Controls.Add(bSaveNet);
+
+            ReloadClients();
+            loading = false;
+        }
+
+        void GenerateQr(string role)
+        {
+            SaveNetworkSilent();
+            string pairCode = E2ee.NewHexToken(20);
+            string aesKey = E2ee.NewKeyBase64();
+            Config cfg = ConfigStore.Update(c =>
+            {
+                c.PendingPairings.RemoveAll(p => p.ExpiresAt <= DateTime.Now);
+                c.PendingPairings.Add(new PendingPairing
+                {
+                    PairCode = pairCode,
+                    Role = role,
+                    AesKey = aesKey,
+                    CreatedAt = DateTime.Now,
+                    ExpiresAt = DateTime.Now.AddMinutes(15)
+                });
+            });
+
+            var payload = new QrPairingPayload
+            {
+                v = 1,
+                id = cfg.DeviceId,
+                name = cfg.DeviceName,
+                lan = "http://" + LanHelper.GetPrimaryLanIp() + ":" + cfg.LanPort,
+                relay = (cfg.RelayUrl ?? "").Trim(),
+                code = pairCode,
+                key = aesKey,
+                role = role
+            };
+            lastPayload = payload.ToQrString();
+            if (lastQr != null) lastQr.Dispose();
+            lastQr = QrCode.Render(lastPayload, 6, 4);
+            qrBox.Image = lastQr;
+            qrCodeText.Text = lastPayload;
+            qrCodeText.Visible = true;
+            qrInfo.ForeColor = Theme.Text;
+            qrInfo.Text = (role == "superadmin" ? "🛡 Одноразовый QR-код для СУПЕРАДМИНИСТРАТОРА" : "📱 Одноразовый QR-код для РОДИТЕЛЯ (Android)") +
+                          "\nДействует 15 минут (до " + DateTime.Now.AddMinutes(15).ToString("HH:mm") + ") и сгорает сразу после первого подключения.\n" +
+                          "Wi-Fi: " + payload.lan + (Util.Empty(payload.relay) ? "" : "\nИнтернет: " + payload.relay);
+        }
+
+        void ReloadClients()
+        {
+            Config cfg = ConfigStore.Read();
+            clientsLv.BeginUpdate();
+            clientsLv.Items.Clear();
+            foreach (PairedClient p in cfg.PairedClients)
+            {
+                var it = new ListViewItem(new[]
+                {
+                    p.Name,
+                    p.Role == "superadmin" ? "🛡 Суперадминистратор" : "📱 Родитель",
+                    p.PairedAt.ToString("dd.MM.yyyy HH:mm"),
+                    p.LastSync.ToString("dd.MM.yyyy HH:mm")
+                });
+                it.Tag = p.ClientId;
+                clientsLv.Items.Add(it);
+            }
+            if (cfg.PairedClients.Count == 0)
+                clientsLv.Items.Add(new ListViewItem(new[] { "Пока нет подключённых устройств", "", "", "" }) { ForeColor = Theme.Muted });
+            clientsLv.EndUpdate();
+            Theme.StretchLast(clientsLv);
+        }
+
+        void RevokeSelected()
+        {
+            if (clientsLv.SelectedItems.Count == 0 || clientsLv.SelectedItems[0].Tag == null)
+            {
+                Theme.Info(this, "Выберите устройство в списке.");
+                return;
+            }
+            string id = clientsLv.SelectedItems[0].Tag.ToString();
+            string name = clientsLv.SelectedItems[0].Text;
+            if (!Theme.Ask(this, "Отключить устройство «" + name + "»? Оно больше не сможет менять настройки.")) return;
+            ConfigStore.Update(c => c.PairedClients.RemoveAll(x => x.ClientId == id));
+            Journal.Write(Environment.UserName, "Отключено удалённое устройство «" + name + "»");
+            ReloadClients();
+        }
+
+        void SaveNetworkSilent()
+        {
+            if (loading) return;
+            bool en = enabled.Checked;
+            string name = Util.Empty(devName.Text) ? Environment.MachineName : devName.Text.Trim();
+            int port = (int)lanPort.Value;
+            string relay = (relayUrl.Text ?? "").Trim().TrimEnd('/');
+            ConfigStore.Update(c => { c.RemoteEnabled = en; c.DeviceName = name; c.LanPort = port; c.RelayUrl = relay; });
+        }
+
+        void SaveNetwork()
+        {
+            SaveNetworkSilent();
+            Theme.Info(this, "Сетевые настройки сохранены.");
+        }
+    }
+}
