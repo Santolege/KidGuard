@@ -172,18 +172,18 @@ namespace KidGuard
         readonly DateTimePicker from, to;
         readonly Label summary;
 
-        public ScheduleEditForm(TimeSlot slot) : base("Правило расписания")
+        public ScheduleEditForm(TimeSlot slot) : base(L.T("Schedule Rule", "Правило расписания", "Правило розкладу"))
         {
             Slot = slot;
             var col = Theme.Column();
             Controls.Add(col);
-            col.Controls.Add(Theme.Title(slot.IsBlock ? "Запретить по расписанию" : "Когда можно играть?"));
+            col.Controls.Add(Theme.Title(slot.IsBlock ? L.T("Block by Schedule", "Запретить по расписанию", "Заборонити за розкладом") : L.T("Allow Play Time", "Когда можно играть?", "Коли можна грати?")));
 
-            col.Controls.Add(Theme.H2("1. Что делать в это время?"));
+            col.Controls.Add(Theme.H2(L.T("1. Action during this window", "1. Что делать в это время?", "1. Що робити в цей час?")));
             var modeRow = Theme.Row();
             modeRow.Dock = DockStyle.None;
-            rAllow = new RadioButton { Text = "✅ Разрешить играть", AutoSize = true, Checked = !slot.IsBlock, Font = Theme.F(11, FontStyle.Bold), Margin = new Padding(0, 0, Theme.S(18), 0) };
-            rBlock = new RadioButton { Text = "⛔ Запретить (учёба / сон)", AutoSize = true, Checked = slot.IsBlock, Font = Theme.F(11, FontStyle.Bold) };
+            rAllow = new RadioButton { Text = L.T("✅ Allow playing", "✅ Разрешить играть", "✅ Дозволити грати"), AutoSize = true, Checked = !slot.IsBlock, Font = Theme.F(11, FontStyle.Bold), Margin = new Padding(0, 0, Theme.S(18), 0) };
+            rBlock = new RadioButton { Text = L.T("⛔ Block (study / sleep)", "⛔ Запретить (учёба / сон)", "⛔ Заборонити (навчання / сон)"), AutoSize = true, Checked = slot.IsBlock, Font = Theme.F(11, FontStyle.Bold) };
             rAllow.CheckedChanged += delegate { Refresh2(); };
             rBlock.CheckedChanged += delegate { Refresh2(); };
             modeRow.Controls.Add(rAllow);
@@ -191,16 +191,18 @@ namespace KidGuard
             col.Controls.Add(modeRow);
 
             var tgtRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, Theme.S(6), 0, Theme.S(4)) };
-            tgtRow.Controls.Add(new Label { Text = "К чему относится:", AutoSize = true, Margin = new Padding(0, Theme.S(5), Theme.S(8), 0) });
+            tgtRow.Controls.Add(new Label { Text = L.T("Applies to:", "К чему относится:", "Стосується:"), AutoSize = true, Margin = new Padding(0, Theme.S(5), Theme.S(8), 0) });
             target = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = Theme.S(280), Font = Theme.Base };
-            target.Items.AddRange(new object[] { "Игры и игровые сайты", "Только игры (программы)", "Только игровые сайты" });
+            target.Items.AddRange(L.En ? new object[] { "Games & Gaming Sites", "Games only", "Gaming Sites only" }
+                : L.Uk ? new object[] { "Ігри та ігрові сайти", "Лише ігри (програми)", "Лише ігрові сайти" }
+                : new object[] { "Игры и игровые сайты", "Только игры (программы)", "Только игровые сайты" });
             target.SelectedIndex = Math.Max(0, Math.Min(2, (int)slot.Target));
             target.SelectedIndexChanged += delegate { Refresh2(); };
             tgtRow.Controls.Add(target);
             col.Controls.Add(tgtRow);
 
-            col.Controls.Add(Theme.H2("2. Выберите дни недели"));
-            col.Controls.Add(Theme.Hint("Нажмите на нужные дни — выбранные станут синими.", 600));
+            col.Controls.Add(Theme.H2(L.T("2. Select days of week", "2. Выберите дни недели", "2. Оберіть дні тижня")));
+            col.Controls.Add(Theme.Hint(L.T("Click days to toggle — selected days turn blue.", "Нажмите на нужные дни — выбранные станут синими.", "Натисніть на потрібні дні — обрані стануть синіми."), 600));
             var dayRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, Theme.S(6)) };
             for (int i = 0; i < 7; i++)
             {
@@ -226,23 +228,24 @@ namespace KidGuard
             col.Controls.Add(dayRow);
             var quick = Theme.Row();
             quick.Dock = DockStyle.None;
-            quick.Controls.Add(QuickBtn("Будни", 0x1F));
-            quick.Controls.Add(QuickBtn("Выходные", 0x60));
-            quick.Controls.Add(QuickBtn("Все дни", 0x7F));
-            quick.Controls.Add(QuickBtn("Снять все", 0));
+            quick.Controls.Add(QuickBtn(L.T("Weekdays", "Будни", "Будні"), 0x1F));
+            quick.Controls.Add(QuickBtn(L.T("Weekends", "Выходные", "Вихідні"), 0x60));
+            quick.Controls.Add(QuickBtn(L.T("All days", "Все дни", "Усі дні"), 0x7F));
+            quick.Controls.Add(QuickBtn(L.T("Clear", "Снять все", "Зняти все"), 0));
             col.Controls.Add(quick);
 
-            col.Controls.Add(Theme.H2("3. Укажите время"));
+            col.Controls.Add(Theme.H2(L.T("3. Select time", "3. Укажите время", "3. Вкажіть час")));
             var timeRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
             from = Picker(slot.FromMin);
             to = Picker(slot.ToMin);
-            timeRow.Controls.Add(new Label { Text = "с", Font = Theme.F(14), AutoSize = true, Margin = new Padding(0, Theme.S(6), Theme.S(8), 0) });
+            timeRow.Controls.Add(new Label { Text = L.T("from", "с", "з"), Font = Theme.F(14), AutoSize = true, Margin = new Padding(0, Theme.S(6), Theme.S(8), 0) });
             timeRow.Controls.Add(from);
-            timeRow.Controls.Add(new Label { Text = "до", Font = Theme.F(14), AutoSize = true, Margin = new Padding(Theme.S(16), Theme.S(6), Theme.S(8), 0) });
+            timeRow.Controls.Add(new Label { Text = L.T("to", "до", "до"), Font = Theme.F(14), AutoSize = true, Margin = new Padding(Theme.S(16), Theme.S(6), Theme.S(8), 0) });
             timeRow.Controls.Add(to);
             col.Controls.Add(timeRow);
-            col.Controls.Add(Theme.Hint("Меняйте часы и минуты стрелками ▲▼ или вводите с клавиатуры. Если «до» раньше, чем «с», время продолжится после полуночи. " +
-                                        "Одинаковое время «с» и «до» означает «весь день».", 600));
+            col.Controls.Add(Theme.Hint(L.T("Use ▲▼ arrows or type hours/minutes. If 'to' is earlier than 'from', it spans midnight. Equal times mean 'all day'.",
+                "Меняйте часы и минуты стрелками ▲▼ или вводите с клавиатуры. Если «до» раньше, чем «с», время продолжится после полуночи. Одинаковое время «с» и «до» означает «весь день».",
+                "Змінюйте години та хвилини стрілками ▲▼ або з клавіатури. Якщо «до» раніше за «з», час продовжиться після півночі. Однаковий час означає «весь день»."), 600));
 
             summary = new Label { AutoSize = true, MaximumSize = new Size(Theme.S(600), 0), Font = Theme.F(12, FontStyle.Bold), ForeColor = Theme.Green, Margin = new Padding(0, Theme.S(12), 0, 0) };
             col.Controls.Add(summary);
@@ -252,8 +255,8 @@ namespace KidGuard
             var row = Theme.Row();
             row.Dock = DockStyle.None;
             row.Margin = new Padding(0, Theme.S(16), 0, 0);
-            Button ok = Theme.Primary("💾  Сохранить");
-            Button cancel = Theme.Secondary("Отмена");
+            Button ok = Theme.Primary(L.T("💾  Save", "💾  Сохранить", "💾  Зберегти"));
+            Button cancel = Theme.Secondary(L.T("Cancel", "Отмена", "Скасувати"));
             ok.Click += delegate { Save(); };
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; };
             row.Controls.Add(ok);

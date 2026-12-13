@@ -192,17 +192,17 @@ namespace KidGuard
 
         public static void Info(IWin32Window owner, string text)
         {
-            MessageBox.Show(owner, text, "Родительский контроль", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(owner, text, L.T("KidGuard Parental Control", "Родительский контроль", "Батьківський контроль"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         public static void Error(IWin32Window owner, string text)
         {
-            MessageBox.Show(owner, text, "Родительский контроль", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(owner, text, L.T("KidGuard Parental Control", "Родительский контроль", "Батьківський контроль"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         public static bool Ask(IWin32Window owner, string text)
         {
-            return MessageBox.Show(owner, text, "Родительский контроль", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+            return MessageBox.Show(owner, text, L.T("KidGuard Parental Control", "Родительский контроль", "Батьківський контроль"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
         }
 
         /// <summary>Значок-щит, рисуется программно.</summary>
@@ -343,21 +343,21 @@ namespace KidGuard
         int attempts;
         DateTime lockedUntil;
 
-        public LoginForm() : base("Родительский контроль — вход")
+        public LoginForm() : base(L.T("KidGuard — Parent Sign In", "Родительский контроль — вход", "Батьківський контроль — вхід"))
         {
             StartPosition = FormStartPosition.CenterScreen;
             ShowInTaskbar = true;
             var col = Theme.Column();
             col.Controls.Add(new PictureBox { Image = Theme.AppIcon.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(Theme.S(56), Theme.S(56)), Margin = new Padding(0, 0, 0, Theme.S(8)) });
-            col.Controls.Add(Theme.Title("Вход для родителей"));
-            col.Controls.Add(Theme.Hint("Введите пароль, который вы придумали при установке программы.", 420));
+            col.Controls.Add(Theme.Title(L.T("Parent Sign In", "Вход для родителей", "Вхід для батьків")));
+            col.Controls.Add(Theme.Hint(L.T("Enter the parent password created during installation.", "Введите пароль, который вы придумали при установке программы.", "Введіть пароль, який ви створили під час встановлення програми."), 420));
             pwd = new TextBox { UseSystemPasswordChar = true, Width = Theme.S(420), Font = Theme.F(14), Margin = new Padding(0, Theme.S(6), 0, Theme.S(6)) };
             col.Controls.Add(pwd);
             error = new Label { ForeColor = Theme.Red, AutoSize = true, MaximumSize = new Size(Theme.S(420), 0), Margin = new Padding(0, 0, 0, Theme.S(8)) };
             col.Controls.Add(error);
             var row = Theme.Row();
-            Button ok = Theme.Primary("Войти");
-            Button cancel = Theme.Secondary("Отмена");
+            Button ok = Theme.Primary(L.T("Sign In", "Войти", "Увійти"));
+            Button cancel = Theme.Secondary(L.T("Cancel", "Отмена", "Скасувати"));
             ok.Click += delegate { TryLogin(); };
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; };
             row.Controls.Add(ok);
@@ -372,7 +372,7 @@ namespace KidGuard
         {
             if (DateTime.Now < lockedUntil)
             {
-                error.Text = "Слишком много попыток. Подождите " + (int)(lockedUntil - DateTime.Now).TotalSeconds + " сек.";
+                error.Text = L.T("Too many attempts. Wait ", "Слишком много попыток. Подождите ", "Забагато спроб. Зачекайте ") + (int)(lockedUntil - DateTime.Now).TotalSeconds + L.T(" sec.", " сек.", " сек.");
                 return;
             }
             if (Password.Check(ConfigStore.Read(), pwd.Text)) { DialogResult = DialogResult.OK; return; }
@@ -384,9 +384,9 @@ namespace KidGuard
                 lockedUntil = DateTime.Now.AddSeconds(60);
                 attempts = 0;
                 Journal.Write(Environment.UserName, "Несколько неудачных попыток войти в панель родителя");
-                error.Text = "Неверный пароль. Вход заблокирован на 1 минуту.";
+                error.Text = L.T("Wrong password. Locked for 1 minute.", "Неверный пароль. Вход заблокирован на 1 минуту.", "Неправильний пароль. Вхід заблоковано на 1 хвилину.");
             }
-            else error.Text = "Неверный пароль. Попробуйте ещё раз.";
+            else error.Text = L.T("Wrong password. Try again.", "Неверный пароль. Попробуйте ещё раз.", "Неправильний пароль. Спробуйте ще раз.");
         }
     }
 
@@ -403,13 +403,13 @@ namespace KidGuard
 
         public SetupForm()
         {
-            Text = "Родительский контроль KidGuard — установка";
+            Text = L.T("KidGuard Parental Control — Setup", "Родительский контроль KidGuard — установка", "Батьківський контроль KidGuard — встановлення");
             Icon = Theme.AppIcon;
             Font = Theme.Base;
             BackColor = Color.White;
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(Theme.S(780), Theme.S(820));
+            ClientSize = new Size(Theme.S(780), Theme.S(840));
             MinimumSize = new Size(Theme.S(700), Theme.S(600));
 
             var col = new FlowLayoutPanel
@@ -423,25 +423,36 @@ namespace KidGuard
             Controls.Add(col);
             const int W = 690;
 
-            col.Controls.Add(Theme.Title("Добро пожаловать! 👋"));
-            col.Controls.Add(Theme.Para("Эта программа поможет контролировать, в какие игры и на каких игровых сайтах играет ребёнок, и когда. " +
-                                        "Настройка займёт 1 минуту. Всё можно будет изменить позже.", W));
+            var langRow = Theme.Row(); langRow.Dock = DockStyle.None;
+            foreach (var pair in new[] { new[] { "en", "English" }, new[] { "ru", "Русский" }, new[] { "uk", "Українська" } })
+            {
+                string code = pair[0];
+                Button lb = L.Code == code ? Theme.Primary(pair[1]) : Theme.Secondary(pair[1]);
+                lb.Font = Theme.F(9.5f);
+                lb.Click += delegate { L.Override = code; Controls.Clear(); var nf = new SetupForm(); Done = false; Hide(); nf.ShowDialog(); Done = nf.Done; Close(); };
+                langRow.Controls.Add(lb);
+            }
+            col.Controls.Add(langRow);
 
-            col.Controls.Add(Theme.H2("Шаг 1. Придумайте пароль родителя"));
-            col.Controls.Add(Theme.Hint("Пароль нужен, чтобы открыть настройки или удалить программу. Не сообщайте его ребёнку.", W));
-            col.Controls.Add(new Label { Text = "Пароль:", AutoSize = true });
+            col.Controls.Add(Theme.Title(L.T("Welcome! 👋", "Добро пожаловать! 👋", "Вітаємо! 👋")));
+            col.Controls.Add(Theme.Para(L.T(
+                "KidGuard helps you control which games and gaming websites your child can use and when. Setup takes 1 minute and everything can be changed later.",
+                "Эта программа поможет контролировать, в какие игры и на каких игровых сайтах играет ребёнок, и когда. Настройка займёт 1 минуту. Всё можно будет изменить позже.",
+                "Ця програма допоможе контролювати, в які ігри та на яких ігрових сайтах грає дитина і коли. Налаштування займе 1 хвилину. Усе можна змінити пізніше."), W));
+
+            col.Controls.Add(Theme.H2(L.T("Step 1. Create a parent password", "Шаг 1. Придумайте пароль родителя", "Крок 1. Створіть пароль батьків")));
+            col.Controls.Add(Theme.Hint(L.T("Required to open settings or uninstall KidGuard. Do not share it with your child.", "Пароль нужен, чтобы открыть настройки или удалить программу. Не сообщайте его ребёнку.", "Потрібен для входу в налаштування або видалення програми. Не повідомляйте його дитині."), W));
+            col.Controls.Add(new Label { Text = L.T("Password:", "Пароль:", "Пароль:"), AutoSize = true });
             pwd1 = new TextBox { UseSystemPasswordChar = true, Width = Theme.S(360), Font = Theme.F(13), Margin = new Padding(0, 0, 0, Theme.S(8)) };
             col.Controls.Add(pwd1);
-            col.Controls.Add(new Label { Text = "Повторите пароль:", AutoSize = true });
+            col.Controls.Add(new Label { Text = L.T("Confirm password:", "Повторите пароль:", "Повторіть пароль:"), AutoSize = true });
             pwd2 = new TextBox { UseSystemPasswordChar = true, Width = Theme.S(360), Font = Theme.F(13), Margin = new Padding(0, 0, 0, Theme.S(8)) };
             col.Controls.Add(pwd2);
 
-            col.Controls.Add(Theme.H2("Шаг 2. Отметьте учётные записи ребёнка"));
-            col.Controls.Add(Theme.Hint("Контроль будет действовать только для отмеченных пользователей Windows. Вашу учётную запись отмечать не нужно.", W));
+            col.Controls.Add(Theme.H2(L.T("Step 2. Select your child's Windows account(s)", "Шаг 2. Отметьте учётные записи ребёнка", "Крок 2. Позначте облікові записи дитини")));
+            col.Controls.Add(Theme.Hint(L.T("Restrictions apply only to checked Windows accounts. Do not check your own account.", "Контроль будет действовать только для отмеченных пользователей Windows. Вашу учётную запись отмечать не нужно.", "Контроль діятиме лише для позначених користувачів Windows. Свій обліковий запис позначати не потрібно."), W));
             users = new CheckedListBox { Width = Theme.S(W), Height = Theme.S(130), CheckOnClick = true, Font = Theme.F(12), BorderStyle = BorderStyle.FixedSingle };
             accounts = Accounts.List();
-            // По умолчанию ничего не отмечаем (в Windows бывают скрытые служебные учётные записи),
-            // кроме случая, когда кроме родителя есть ровно одна обычная учётная запись.
             var candidates = accounts.Where(a => !a.IsCurrent && !a.IsAdmin).ToList();
             foreach (UserAccount a in accounts) users.Items.Add(a, candidates.Count == 1 && candidates[0] == a);
             users.ItemCheck += delegate { BeginInvoke((MethodInvoker)UpdateAdminWarning); };
@@ -449,21 +460,25 @@ namespace KidGuard
             adminWarn = Theme.Para("", W, Theme.Orange, 10.5f);
             col.Controls.Add(adminWarn);
 
-            col.Controls.Add(Theme.H2("Шаг 3. Готовые списки"));
+            col.Controls.Add(Theme.H2(L.T("Step 3. Ready-made gaming lists", "Шаг 3. Готовые списки", "Крок 3. Готові списки")));
             popular = new CheckBox
             {
-                Text = "Добавить популярные игры и игровые сайты (Steam, Roblox, Minecraft, Fortnite и др.)",
+                Text = L.T("Add popular games & 246 gaming websites (Steam, Roblox, Minecraft, Fortnite, etc.)",
+                           "Добавить популярные игры и игровые сайты (Steam, Roblox, Minecraft, Fortnite и др.)",
+                           "Додати популярні ігри та 246 ігрових сайтів (Steam, Roblox, Minecraft, Fortnite та ін.)"),
                 Checked = true,
                 AutoSize = true,
+                UseMnemonic = false,
                 Margin = new Padding(0, 0, 0, Theme.S(2))
             };
             col.Controls.Add(popular);
-            Label popHint = Theme.Hint("Они будут разрешены только в игровое время: по будням 17:00–19:00, в выходные 11:00–19:00. " +
-                                         "Расписание и списки можно изменить позже.", W - 24);
+            Label popHint = Theme.Hint(L.T("Allowed during play hours by default: Weekdays 17:00–19:00, Weekends 11:00–19:00. Editable anytime.",
+                                           "Они будут разрешены только в игровое время: по будням 17:00–19:00, в выходные 11:00–19:00. Расписание и списки можно изменить позже.",
+                                           "Дозволені в ігровий час: будні 17:00–19:00, вихідні 11:00–19:00. Розклад і списки можна змінити пізніше."), W - 24);
             popHint.Margin = new Padding(Theme.S(22), 0, 0, Theme.S(14));
             col.Controls.Add(popHint);
 
-            install = Theme.Success("✅  Установить и включить защиту");
+            install = Theme.Success(L.T("✅  Install & Enable Protection", "✅  Установить и включить защиту", "✅  Встановити та увімкнути захист"));
             install.Font = Theme.F(13, FontStyle.Bold);
             install.Click += delegate { DoInstall(); };
             col.Controls.Add(install);
@@ -489,6 +504,7 @@ namespace KidGuard
                 !Theme.Ask(this, "Вы отметили свою учётную запись — ограничения будут действовать и для вас. Продолжить?")) return;
 
             var cfg = new Config();
+            cfg.Language = L.Code;
             Password.Set(cfg, pwd1.Text);
             foreach (UserAccount a in users.CheckedItems) cfg.ControlledSids.Add(a.Sid);
             cfg.Schedule.Add(new TimeSlot { DaysMask = 0x1F, FromMin = 17 * 60, ToMin = 19 * 60 });

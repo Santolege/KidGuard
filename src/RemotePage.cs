@@ -140,31 +140,33 @@ namespace KidGuard
             col.Controls.Add(cRow);
 
             // ---- Карточка 3: Настройки сети (Wi-Fi и Интернет)
-            col.Controls.Add(Theme.H2("3. Настройки связи (домашний Wi-Fi и Интернет)"));
-            enabled = new CheckBox { Text = "Разрешить удалённое управление этим компьютером", Checked = cfg.RemoteEnabled, AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(8)) };
+            col.Controls.Add(Theme.H2(L.T("3. Network Settings (Local Wi-Fi & Internet)", "3. Настройки связи (домашний Wi-Fi и Интернет)", "3. Налаштування зв’язку (домашній Wi-Fi та Інтернет)")));
+            enabled = new CheckBox { Text = L.T("Allow remote control of this PC", "Разрешить удалённое управление этим компьютером", "Дозволити віддалене керування цим комп’ютером"), Checked = cfg.RemoteEnabled, AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(8)) };
             col.Controls.Add(enabled);
 
-            col.Controls.Add(new Label { Text = "Название этого компьютера (будет видно на телефоне и у суперадминистратора):", AutoSize = true });
+            col.Controls.Add(new Label { Text = L.T("PC name (shown on phone & Super-Admin):", "Название этого компьютера (будет видно на телефоне и у суперадминистратора):", "Назва цього комп’ютера (видна на телефоні та у суперадміністратора):"), AutoSize = true });
             devName = new TextBox { Text = cfg.DeviceName, Width = Theme.S(420), Font = Theme.Base, Margin = new Padding(0, Theme.S(2), 0, Theme.S(8)) };
             col.Controls.Add(devName);
 
             string lanIp = LanHelper.GetPrimaryLanIp();
-            col.Controls.Add(Theme.Para("Адрес в домашней сети Wi-Fi: http://" + lanIp + ":" + cfg.LanPort +
-                                        "  (можно открыть прямо в браузере телефона на Android, если вы дома)", W, Theme.Accent, 10.5f));
+            col.Controls.Add(Theme.Para(L.T("Local Wi-Fi address: http://" + lanIp + ":" + cfg.LanPort + "  (can be opened in Android Chrome at home)",
+                "Адрес в домашней сети Wi-Fi: http://" + lanIp + ":" + cfg.LanPort + "  (можно открыть прямо в браузере телефона на Android, если вы дома)",
+                "Адреса в домашній мережі Wi-Fi: http://" + lanIp + ":" + cfg.LanPort + "  (можна відкрити прямо в браузері телефону вдома)"), W, Theme.Accent, 10.5f));
 
             var portRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, Theme.S(8)) };
-            portRow.Controls.Add(new Label { Text = "Порт для Wi-Fi:", AutoSize = true, Margin = new Padding(0, Theme.S(5), Theme.S(8), 0) });
+            portRow.Controls.Add(new Label { Text = L.T("Wi-Fi port:", "Порт для Wi-Fi:", "Порт для Wi-Fi:"), AutoSize = true, Margin = new Padding(0, Theme.S(5), Theme.S(8), 0) });
             lanPort = new NumericUpDown { Minimum = 1024, Maximum = 65535, Value = cfg.LanPort, Width = Theme.S(100), Font = Theme.Base };
             portRow.Controls.Add(lanPort);
             col.Controls.Add(portRow);
 
-            col.Controls.Add(new Label { Text = "Адрес сервера синхронизации через Интернет (Relay URL, необязательно):", AutoSize = true });
+            col.Controls.Add(new Label { Text = L.T("Internet Relay URL (for remote sync outside home Wi-Fi):", "Адрес сервера синхронизации через Интернет (Relay URL, необязательно):", "Адреса сервера синхронізації через Інтернет (Relay URL, необов’язково):"), AutoSize = true });
             relayUrl = new TextBox { Text = cfg.RelayUrl, Width = Theme.S(600), Font = Theme.Base, Margin = new Padding(0, Theme.S(2), 0, Theme.S(4)) };
             col.Controls.Add(relayUrl);
-            col.Controls.Add(Theme.Hint("Если указать адрес сервера ретрансляции (из папки relay/server.js, запущенного в интернете), " +
-                                        "синхронизация будет работать даже вдали от дома. Все данные шифруются сквозным шифрованием AES-256 — сервер их не видит.", W));
+            col.Controls.Add(Theme.Hint(L.T("Deploy relay/server.js (e.g., on Render/Railway) and paste its URL here for sync over mobile internet. All traffic is AES-256 E2EE.",
+                "Если указать адрес сервера ретрансляции (из папки relay/server.js, запущенного в интернете), синхронизация будет работать даже вдали от дома. Все данные шифруются сквозным шифрованием AES-256 — сервер их не видит.",
+                "Якщо вказати адресу сервера ретрансляції (relay/server.js), синхронізація працюватиме навіть поза домом. Усі дані шифруються наскрізним шифруванням AES-256."), W));
 
-            Button bSaveNet = Theme.Primary("💾  Сохранить сетевые настройки");
+            Button bSaveNet = Theme.Primary(L.T("💾  Save network settings", "💾  Сохранить сетевые настройки", "💾  Зберегти мережеві налаштування"));
             bSaveNet.Click += delegate { SaveNetwork(); };
             col.Controls.Add(bSaveNet);
 

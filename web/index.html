@@ -36,7 +36,10 @@
 <header>
   <h1>🛡 KidGuard</h1>
   <div class="row">
-    <button class="btn btn-sm btn-primary" onclick="syncNow()">🔄 Синхр.</button>
+    <select id="langSel" onchange="setLang(this.value)" style="width:auto;margin:0;padding:6px 8px;font-size:13px;border-radius:8px;background:#2c405e;color:#fff;border:0">
+      <option value="en">EN</option><option value="ru">РУС</option><option value="uk">УКР</option>
+    </select>
+    <button class="btn btn-sm btn-primary" onclick="syncNow()">🔄</button>
     <button class="btn btn-sm btn-sec" onclick="showPair()">➕ QR</button>
   </div>
 </header>
@@ -51,6 +54,12 @@
 </nav>
 
 <script>
+let lang = localStorage.getItem('kg_lang') || ((navigator.language||'').toLowerCase().startsWith('uk')?'uk':(navigator.language||'').toLowerCase().startsWith('ru')?'ru':'en');
+function t(en,ru,uk){return lang==='ru'?ru:lang==='uk'?uk:en;}
+function setLang(l){lang=l;localStorage.setItem('kg_lang',l);if(curDev())render();else showPair();}
+document.getElementById('langSel').value = lang;
+const DAYS_MAP = {en:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], ru:['Пн','Вт','Ср','Чт','Пт','Сб','Вс'], uk:['Пн','Вт','Ср','Чт','Пт','Сб','Нд']};
+function DAYS_CUR(){return DAYS_MAP[lang]||DAYS_MAP.en;}
 const DAYS = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 const CATS = [
   ['browser_flash','Браузерные и флеш-игры'],

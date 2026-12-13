@@ -74,6 +74,34 @@ namespace KidGuard
             AddNav(flow, "journal", L.T("📋   Event Log", "📋   Журнал", "📋   Журнал"));
             AddNav(flow, "settings", L.T("⚙   Settings", "⚙   Настройки", "⚙   Налаштування"));
 
+            var langRow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                Height = Theme.S(36),
+                Padding = new Padding(Theme.S(16), Theme.S(2), 0, Theme.S(4)),
+                BackColor = Theme.Side
+            };
+            foreach (var lp in new[] { new[] { "en", "EN" }, new[] { "ru", "РУС" }, new[] { "uk", "УКР" } })
+            {
+                string code = lp[0];
+                var lb = new Button
+                {
+                    Text = lp[1],
+                    FlatStyle = FlatStyle.Flat,
+                    Size = new Size(Theme.S(64), Theme.S(28)),
+                    Font = Theme.F(9.5f, L.Code == code ? FontStyle.Bold : FontStyle.Regular),
+                    BackColor = L.Code == code ? Theme.Accent : Theme.SideHover,
+                    ForeColor = Color.White,
+                    Cursor = Cursors.Hand,
+                    Margin = new Padding(0, 0, Theme.S(6), 0),
+                    Tag = code
+                };
+                lb.FlatAppearance.BorderSize = 0;
+                lb.Click += delegate { SwitchLanguage(code); };
+                langRow.Controls.Add(lb);
+            }
             var ver = new Label
             {
                 Text = L.T("Version ", "Версия ", "Версія ") + Paths.Version,
@@ -83,9 +111,36 @@ namespace KidGuard
                 Dock = DockStyle.Bottom,
                 Padding = new Padding(Theme.S(20), 0, 0, Theme.S(12))
             };
+            side.Controls.Add(langRow);
             side.Controls.Add(ver);
 
             Navigate("home");
+        }
+
+        public void SwitchLanguage(string code)
+        {
+            L.Override = code;
+            ConfigStore.Update(c => c.Language = code);
+            Text = L.T("KidGuard Parental Control", "Родительский контроль KidGuard", "Батьківський контроль KidGuard");
+            nav["home"].Text = L.T("🏠   Home", "🏠   Главная", "🏠   Головна");
+            nav["apps"].Text = L.T("🎮   Games & Apps", "🎮   Программы и игры", "🎮   Ігри та програми");
+            nav["sites"].Text = L.T("🌐   Websites", "🌐   Сайты", "🌐   Сайти");
+            nav["schedule"].Text = L.T("🕒   Schedule", "🕒   Расписание", "🕒   Розклад");
+            nav["remote"].Text = L.T("📱   Remote Access", "📱   Удалённый доступ", "📱   Віддалений доступ");
+            nav["journal"].Text = L.T("📋   Event Log", "📋   Журнал", "📋   Журнал");
+            nav["settings"].Text = L.T("⚙   Settings", "⚙   Настройки", "⚙   Налаштування");
+            foreach (Control c in Controls)
+                if (c.Dock == DockStyle.Left)
+                    foreach (Control sc in c.Controls)
+                        if (sc is FlowLayoutPanel && sc.Dock == DockStyle.Bottom)
+                            foreach (Control b in sc.Controls)
+                                if (b is Button && b.Tag is string)
+                                {
+                                    bool on = (string)b.Tag == code;
+                                    b.BackColor = on ? Theme.Accent : Theme.SideHover;
+                                    b.Font = Theme.F(9.5f, on ? FontStyle.Bold : FontStyle.Regular);
+                                }
+            Navigate(Current ?? "home");
         }
 
         void AddNav(FlowLayoutPanel flow, string key, string text)
@@ -292,12 +347,13 @@ namespace KidGuard
         public ProgramsPage()
         {
             BackColor = Theme.Bg;
+            // ---- Программы и игры
             var bar = Theme.Row();
-            Button bFile = Theme.Primary("➕  Выбрать игру на компьютере…");
-            Button bRun = Theme.Secondary("🖥  Выбрать из запущенных…");
-            Button bPop = Theme.Secondary("⭐  Популярные игры…");
-            Button bEdit = Theme.Secondary("✏  Изменить");
-            Button bDel = Theme.Secondary("🗑  Удалить");
+            Button bFile = Theme.Primary(L.T("➕  Choose game on PC…", "➕  Выбрать игру на компьютере…", "➕  Обрати гру на комп’ютері…"));
+            Button bRun = Theme.Secondary(L.T("🖥  Pick from running…", "🖥  Выбрать из запущенных…", "🖥  Обрати із запущених…"));
+            Button bPop = Theme.Secondary(L.T("⭐  Popular games…", "⭐  Популярные игры…", "⭐  Популярні ігри…"));
+            Button bEdit = Theme.Secondary(L.T("✏  Edit", "✏  Изменить", "✏  Змінити"));
+            Button bDel = Theme.Secondary(L.T("🗑  Remove", "🗑  Удалить", "🗑  Видалити"));
             bFile.Click += delegate { if (AddFromFile(this)) Reload(); };
             bRun.Click += delegate { AddFromRunning(); };
             bPop.Click += delegate { AddPopular(); };
@@ -305,7 +361,9 @@ namespace KidGuard
             bDel.Click += delegate { DeleteSelected(); };
             bar.Controls.AddRange(new Control[] { bFile, bRun, bPop, bEdit, bDel });
 
-            lv = Theme.List(new[] { "Программа", "Что разрешено", "Как узнаём программу", "Добавлено" }, new[] { 250, 230, 420, 170 });
+            lv = Theme.List(L.En ? new[] { "Program", "Rule", "Detection method", "Added" }
+                : L.Uk ? new[] { "Програма", "Що дозволено", "Як розпізнаємо програму", "Додано" }
+                : new[] { "Программа", "Что разрешено", "Как узнаём программу", "Добавлено" }, new[] { 250, 230, 420, 170 });
             lv.DoubleClick += delegate { EditSelected(); };
             var menu = new ContextMenuStrip { Font = Theme.Base };
             foreach (AppMode m in new[] { AppMode.Blocked, AppMode.Schedule, AppMode.Allowed })
@@ -314,13 +372,14 @@ namespace KidGuard
                 menu.Items.Add(Texts.Mode(m), null, delegate { SetMode(mode); });
             }
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("✏ Изменить…", null, delegate { EditSelected(); });
-            menu.Items.Add("🗑 Удалить", null, delegate { DeleteSelected(); });
+            menu.Items.Add(L.T("✏ Edit…", "✏ Изменить…", "✏ Змінити…"), null, delegate { EditSelected(); });
+            menu.Items.Add(L.T("🗑 Remove", "🗑 Удалить", "🗑 Видалити"), null, delegate { DeleteSelected(); });
             lv.ContextMenuStrip = menu;
 
-            Controls.Add(Theme.Page("Программы и игры",
-                "Здесь вы решаете, какие игры и программы ребёнку можно запускать. Запрещённые программы закрываются сразу после запуска — " +
-                "даже если файл переименовали или скопировали. Чтобы быстро изменить режим, нажмите на строку правой кнопкой мыши.", bar, lv));
+            Controls.Add(Theme.Page(L.T("Games & Apps", "Программы и игры", "Ігри та програми"),
+                L.T("Choose which games and apps your child can run. Blocked apps close immediately — even if renamed or copied. Right-click a row to quickly change its mode.",
+                    "Здесь вы решаете, какие игры и программы ребёнку можно запускать. Запрещённые программы закрываются сразу после запуска — даже если файл переименовали или скопировали. Чтобы быстро изменить режим, нажмите на строку правой кнопкой мыши.",
+                    "Тут ви вирішуєте, які ігри та програми дитині можна запускати. Заборонені програми закриваються одразу після запуску — навіть якщо файл перейменували або скопіювали. Натисніть правою кнопкою на рядок для швидкої зміни режиму."), bar, lv));
             Reload();
         }
 
@@ -869,21 +928,22 @@ namespace KidGuard
         {
             BackColor = Theme.Bg;
             var bar = Theme.Row();
-            Button refresh = Theme.Secondary("🔄  Обновить");
-            Button clear = Theme.Secondary("🗑  Очистить журнал");
+            Button refresh = Theme.Secondary(L.T("🔄  Refresh", "🔄  Обновить", "🔄  Оновити"));
+            Button clear = Theme.Secondary(L.T("🗑  Clear log", "🗑  Очистить журнал", "🗑  Очистити журнал"));
             refresh.Click += delegate { Reload(); };
             clear.Click += delegate
             {
-                if (!Theme.Ask(this, "Очистить журнал событий?")) return;
+                if (!Theme.Ask(this, L.T("Clear event log?", "Очистить журнал событий?", "Очистити журнал подій?"))) return;
                 Journal.Clear();
                 Journal.Write(Environment.UserName, "Журнал очищен родителем");
                 Reload();
             };
             bar.Controls.AddRange(new Control[] { refresh, clear });
-            lv = Theme.List(new[] { "Когда", "Учётная запись", "Что произошло" }, new[] { 170, 160, 700 });
-            Controls.Add(Theme.Page("Журнал событий",
-                "Здесь видно, какие игры пытался запустить ребёнок и что сделала программа. Если игра была закрыта по ошибке, " +
-                "откройте «Программы и игры» и выберите для неё «✅ Разрешено всегда».", bar, lv));
+            lv = Theme.List(L.En ? new[] { "When", "Account", "Event" } : L.Uk ? new[] { "Коли", "Обліковий запис", "Що сталося" } : new[] { "Когда", "Учётная запись", "Что произошло" }, new[] { 170, 160, 700 });
+            Controls.Add(Theme.Page(L.T("Event Log", "Журнал событий", "Журнал подій"),
+                L.T("Shows which games your child tried to launch and actions taken by KidGuard. If an app was closed by mistake, set it to Always Allowed in Games & Apps.",
+                    "Здесь видно, какие игры пытался запустить ребёнок и что сделала программа. Если игра была закрыта по ошибке, откройте «Программы и игры» и выберите для неё «✅ Разрешено всегда».",
+                    "Тут видно, які ігри намагалася запустити дитина і що зробила програма. Якщо програму закрито помилково, відкрийте «Ігри та програми» і виберіть «✅ Дозволено завжди»."), bar, lv));
             Reload();
         }
 
@@ -933,15 +993,13 @@ namespace KidGuard
             {
                 if (loading) return;
                 string code = langBox.SelectedIndex == 0 ? "en" : langBox.SelectedIndex == 2 ? "uk" : "ru";
-                L.Override = code;
-                ConfigStore.Update(c => c.Language = code);
-                Theme.Info(this, L.T("Language updated. Reopen KidGuard to refresh all menus.", "Язык изменён. Перезапустите окно KidGuard для обновления всех меню.", "Мову змінено. Перезапустіть вікно KidGuard для оновлення всіх меню."));
+                main.SwitchLanguage(code);
             };
             col.Controls.Add(langBox);
 
             // ---- пользователи
-            col.Controls.Add(Theme.H2("👤  Учётные записи ребёнка"));
-            col.Controls.Add(Theme.Hint("Ограничения действуют только для отмеченных пользователей Windows.", W));
+            col.Controls.Add(Theme.H2(L.T("👤  Child Windows Accounts", "👤  Учётные записи ребёнка", "👤  Облікові записи дитини")));
+            col.Controls.Add(Theme.Hint(L.T("Restrictions apply only to checked Windows users.", "Ограничения действуют только для отмеченных пользователей Windows.", "Обмеження діють лише для позначених користувачів Windows."), W));
             users = new CheckedListBox { Width = Theme.S(W), Height = Theme.S(120), CheckOnClick = true, Font = Theme.F(12), BorderStyle = BorderStyle.FixedSingle };
             accounts = Accounts.List();
             foreach (string sid in cfg.ControlledSids)
@@ -953,46 +1011,45 @@ namespace KidGuard
             col.Controls.Add(adminWarn);
 
             // ---- WASD
-            col.Controls.Add(Theme.H2("⌨  Распознавание игр по клавишам W, A, S, D"));
-            col.Controls.Add(Theme.Hint("В большинстве компьютерных игр персонаж управляется клавишами W, A, S, D. Если ребёнок запустил игру, которой нет в списке " +
-                                        "(например, переименовал её или скачал новую), программа заметит характерные нажатия и закроет игру. " +
-                                        "Набираемый текст не записывается и никуда не передаётся.", W));
-            wasd = new CheckBox { Text = "Включить распознавание игр", AutoSize = true, Checked = cfg.WasdEnabled, Margin = new Padding(0, 0, 0, Theme.S(8)) };
+            col.Controls.Add(Theme.H2(L.T("⌨  WASD Anti-Bypass Game Detection", "⌨  Распознавание игр по клавишам W, A, S, D", "⌨  Розпізнавання ігор за клавішами W, A, S, D")));
+            col.Controls.Add(Theme.Hint(L.T("Most PC games use W, A, S, D keys. If your child launches an unlisted or renamed game, KidGuard detects gameplay patterns and closes it. Typed text is never logged.",
+                "В большинстве компьютерных игр персонаж управляется клавишами W, A, S, D. Если ребёнок запустил игру, которой нет в списке (например, переименовал её или скачал новую), программа заметит характерные нажатия и закроет игру. Набираемый текст не записывается и никуда не передаётся.",
+                "У більшості комп’ютерних ігор керування відбувається клавішами W, A, S, D. Якщо дитина запустила невідому або перейменовану гру, програма розпізнає характерні натискання і закриє її. Набраний текст не записується."), W));
+            wasd = new CheckBox { Text = L.T("Enable WASD game detection", "Включить распознавание игр", "Увімкнути розпізнавання ігор"), AutoSize = true, Checked = cfg.WasdEnabled, Margin = new Padding(0, 0, 0, Theme.S(8)) };
             col.Controls.Add(wasd);
-            sens = Combo(col, "Чувствительность:", new[] { "Низкая — только явные случаи", "Средняя (рекомендуется)", "Высокая — срабатывает быстрее" }, cfg.WasdSensitivity);
-            action = Combo(col, "Что делать с найденной игрой:", new[] { "Закрыть и добавить в список запрещённых (рекомендуется)", "Только закрыть", "Ничего не делать, только записать в журнал" }, cfg.DetectAction);
-            detMode = Combo(col, "Найденные игры добавлять как:", new[] { "⛔ Запрещено всегда", "🕒 Можно только в игровое время" }, cfg.DetectedMode == AppMode.Schedule ? 1 : 0);
+            sens = Combo(col, L.T("Sensitivity:", "Чувствительность:", "Чутливість:"),
+                L.En ? new[] { "Low — obvious cases only", "Medium (recommended)", "High — triggers faster" }
+                : L.Uk ? new[] { "Низька — лише явні випадки", "Середня (рекомендовано)", "Висока — спрацьовує швидше" }
+                : new[] { "Низкая — только явные случаи", "Средняя (рекомендуется)", "Высокая — срабатывает быстрее" }, cfg.WasdSensitivity);
+            action = Combo(col, L.T("Action when game detected:", "Что делать с найденной игрой:", "Що робити зі знайденою грою:"),
+                L.En ? new[] { "Close & add to blocklist (recommended)", "Close only", "Log only (do not close)" }
+                : L.Uk ? new[] { "Закрити та додати до заборонених (рекомендовано)", "Лише закрити", "Лише записати в журнал" }
+                : new[] { "Закрыть и добавить в список запрещённых (рекомендуется)", "Только закрыть", "Ничего не делать, только записать в журнал" }, cfg.DetectAction);
+            detMode = Combo(col, L.T("Add detected games as:", "Найденные игры добавлять как:", "Додавати знайдені ігри як:"),
+                new[] { Texts.Mode(AppMode.Blocked), Texts.Mode(AppMode.Schedule) }, cfg.DetectedMode == AppMode.Schedule ? 1 : 0);
             wasd.CheckedChanged += delegate { Save(); };
             sens.SelectedIndexChanged += delegate { Save(); };
             action.SelectedIndexChanged += delegate { Save(); };
             detMode.SelectedIndexChanged += delegate { Save(); };
 
             // ---- защита
-            col.Controls.Add(Theme.H2("🔒  Защита"));
+            col.Controls.Add(Theme.H2(L.T("🔒  Protection", "🔒  Защита", "🔒  Захист")));
             doh = new CheckBox
             {
-                Text = "Не давать браузерам обходить блокировку сайтов («защищённый DNS»)",
+                Text = L.T("Block browser Secure DNS (DoH) bypass", "Не давать браузерам обходить блокировку сайтов («защищённый DNS»)", "Заборонити браузерам обходити блокування сайтів («захищений DNS»)"),
                 AutoSize = true,
                 Checked = cfg.BlockDoh,
                 Margin = new Padding(0, 0, 0, Theme.S(8))
             };
             doh.CheckedChanged += delegate { Save(); };
             col.Controls.Add(doh);
-            Button pwd = Theme.Secondary("🔑  Сменить пароль родителя");
+            Button pwd = Theme.Secondary(L.T("🔑  Change parent password", "🔑  Сменить пароль родителя", "🔑  Змінити пароль батьків"));
             pwd.Click += delegate { using (var f = new ChangePasswordForm(false)) f.ShowDialog(this); };
             col.Controls.Add(pwd);
-            col.Controls.Add(Theme.Para(
-                "Как устроена защита:\n" +
-                "• программа работает как системная служба Windows — её нельзя закрыть через Диспетчер задач или остановить в «Службах»;\n" +
-                "• если службу всё же завершить принудительно, Windows сразу запустит её снова; работает и в безопасном режиме;\n" +
-                "• файлы и настройки защищены — без прав администратора их нельзя изменить или удалить;\n" +
-                "• удалить программу можно только здесь, зная пароль родителя.\n\n" +
-                "Важно: учётная запись ребёнка должна быть «Стандартной», а учётная запись родителя — защищена паролем Windows. " +
-                "Иначе ребёнок с правами администратора сможет обойти любую защиту.", W, Theme.Muted, 10.5f));
 
             // ---- удаление
-            col.Controls.Add(Theme.H2("🗑  Удаление программы"));
-            Button un = Theme.Danger("Удалить родительский контроль с компьютера");
+            col.Controls.Add(Theme.H2(L.T("🗑  Uninstall", "🗑  Удаление программы", "🗑  Видалення програми")));
+            Button un = Theme.Danger(L.T("Uninstall KidGuard from this PC", "Удалить родительский контроль с компьютера", "Видалити батьківський контроль з комп’ютера"));
             un.Click += delegate { Uninstall(); };
             col.Controls.Add(un);
 

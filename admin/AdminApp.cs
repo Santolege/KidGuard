@@ -12,6 +12,7 @@ namespace KidGuard
 {
     public class AdminStoreData
     {
+        public string Language = "";
         public List<ManagedDevice> Devices = new List<ManagedDevice>();
     }
 
@@ -29,24 +30,29 @@ namespace KidGuard
         }
         static string FilePath { get { return Path.Combine(Dir, "devices.xml"); } }
 
-        public static List<ManagedDevice> Load()
+        public static AdminStoreData LoadData()
         {
             try
             {
-                if (!File.Exists(FilePath)) return new List<ManagedDevice>();
+                if (!File.Exists(FilePath)) return new AdminStoreData();
                 using (var s = File.OpenRead(FilePath))
                 {
                     var d = (AdminStoreData)Ser.Deserialize(s);
-                    return d != null && d.Devices != null ? d.Devices : new List<ManagedDevice>();
+                    if (d == null) d = new AdminStoreData();
+                    if (d.Devices == null) d.Devices = new List<ManagedDevice>();
+                    return d;
                 }
             }
-            catch { return new List<ManagedDevice>(); }
+            catch { return new AdminStoreData(); }
         }
 
-        public static void Save(List<ManagedDevice> list)
+        public static List<ManagedDevice> Load() { return LoadData().Devices; }
+
+        public static void Save(List<ManagedDevice> list, string lang = null)
         {
             Directory.CreateDirectory(Dir);
-            using (var s = File.Create(FilePath)) Ser.Serialize(s, new AdminStoreData { Devices = list });
+            string curLang = lang ?? L.Override ?? LoadData().Language ?? "";
+            using (var s = File.Create(FilePath)) Ser.Serialize(s, new AdminStoreData { Language = curLang, Devices = list });
         }
     }
 
@@ -130,11 +136,17 @@ namespace KidGuard
         readonly Dictionary<string, RemoteStateDto> states = new Dictionary<string, RemoteStateDto>();
         readonly ListBox devList;
         readonly Panel rightPanel;
-        readonly Label statusBar;
+        readonly Label statusBar, lblBrand, lblSub, lblConn;
+        readonly Button bAdd, bSyncAll;
+        readonly FlowLayoutPanel langBar;
         ManagedDevice selected;
 
         public AdminMainForm()
         {
+            AdminStoreData storeData = AdminStore.LoadData();
+            if (!Util.Empty(storeData.Language)) L.Override = storeData.Language;
+            devices = storeData.Devices;
+
             Text = L.T("KidGuard Super-Admin — Remote Management Console", "KidGuard Суперадминистратор — удалённое управление всеми ПК", "KidGuard Суперадміністратор — віддалене керування всіма ПК");
             Icon = Theme.AppIcon;
             Font = Theme.Base;
@@ -143,8 +155,6 @@ namespace KidGuard
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(Theme.S(1240), Theme.S(800));
             MinimumSize = new Size(Theme.S(1020), Theme.S(660));
-
-            devices = AdminStore.Load();
 
             var side = new Panel { Dock = DockStyle.Left, Width = Theme.S(290), BackColor = Theme.Side, Padding = new Padding(Theme.S(14)) };
             rightPanel = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(Theme.S(22), Theme.S(16), Theme.S(22), Theme.S(12)) };
@@ -159,24 +169,43 @@ namespace KidGuard
             Controls.Add(statusBar);
 
             var sideTop = new FlowLayoutPanel { Dock = DockStyle.Top, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true };
-            sideTop.Controls.Add(new Label { Text = L.T("🛡 Super-Admin", "🛡 Суперадмин", "🛡 Суперадмін"), ForeColor = Color.White, Font = Theme.F(17, FontStyle.Bold), AutoSize = true });
-            sideTop.Controls.Add(new Label { Text = L.T("Manage all KidGuard PCs", "Управление всеми ПК KidGuard", "Керування всіма ПК KidGuard"), ForeColor = Color.FromArgb(165, 185, 210), Font = Theme.F(9.5f), AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(14)) });
+            lblBrand = new Label { Text = L.T("🛡 Super-Admin", "🛡 Суперадмин", "🛡 Суперадмін"), ForeColor = Color.White, Font = Theme.F(17, FontStyle.Bold), AutoSize = true };
+            lblSub = new Label { Text = L.T("Manage all KidGuard PCs", "Управление всеми ПК KidGuard", "Керування всіма ПК KidGuard"), ForeColor = Color.FromArgb(165, 185, 210), Font = Theme.F(9.5f), AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(14)) };
+            sideTop.Controls.Add(lblBrand);
+            sideTop.Controls.Add(lblSub);
 
-            Button bAdd = Theme.Success(L.T("➕  Pair PC (QR)", "➕  Подключить ПК (QR)", "➕  Підключити ПК (QR)"));
+            bAdd = Theme.Success(L.T("➕  Pair PC (QR)", "➕  Подключить ПК (QR)", "➕  Підключити ПК (QR)"));
             bAdd.Width = Theme.S(260);
             bAdd.AutoSize = false;
             bAdd.Height = Theme.S(42);
             bAdd.Click += delegate { AddDevice(); };
             sideTop.Controls.Add(bAdd);
 
-            Button bSyncAll = Theme.Primary(L.T("🔄  Sync all PCs", "🔄  Синхронизировать все", "🔄  Синхронізувати всі"));
+            bSyncAll = Theme.Primary(L.T("🔄  Sync all PCs", "🔄  Синхронизировать все", "🔄  Синхронізувати всі"));
             bSyncAll.Width = Theme.S(260);
             bSyncAll.AutoSize = false;
             bSyncAll.Height = Theme.S(38);
             bSyncAll.Click += delegate { SyncAll(); };
             sideTop.Controls.Add(bSyncAll);
 
-            sideTop.Controls.Add(new Label { Text = L.T("Connected PCs:", "Подключённые компьютеры:", "Підключені комп’ютери:"), ForeColor = Color.FromArgb(190, 205, 225), Font = Theme.F(10), AutoSize = true, Margin = new Padding(0, Theme.S(10), 0, Theme.S(6)) });
+            lblConn = new Label { Text = L.T("Connected PCs:", "Подключённые компьютеры:", "Підключені комп’ютери:"), ForeColor = Color.FromArgb(190, 205, 225), Font = Theme.F(10), AutoSize = true, Margin = new Padding(0, Theme.S(10), 0, Theme.S(6)) };
+            sideTop.Controls.Add(lblConn);
+
+            langBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Height = Theme.S(36), Padding = new Padding(0, Theme.S(6), 0, 0), BackColor = Theme.Side };
+            foreach (var lp in new[] { new[] { "en", "EN" }, new[] { "ru", "РУС" }, new[] { "uk", "УКР" } })
+            {
+                string code = lp[0];
+                var lb = new Button
+                {
+                    Text = lp[1], FlatStyle = FlatStyle.Flat, Size = new Size(Theme.S(80), Theme.S(28)),
+                    Font = Theme.F(9.5f, L.Code == code ? FontStyle.Bold : FontStyle.Regular),
+                    BackColor = L.Code == code ? Theme.Accent : Theme.SideHover, ForeColor = Color.White,
+                    Cursor = Cursors.Hand, Margin = new Padding(0, 0, Theme.S(6), 0), Tag = code
+                };
+                lb.FlatAppearance.BorderSize = 0;
+                lb.Click += delegate { SwitchLanguage(code); };
+                langBar.Controls.Add(lb);
+            }
 
             devList = new ListBox
             {
@@ -193,11 +222,33 @@ namespace KidGuard
                 }
             };
             side.Controls.Add(devList);
+            side.Controls.Add(langBar);
             side.Controls.Add(sideTop);
 
             ReloadDeviceList();
             if (devices.Count > 0) devList.SelectedIndex = 0;
             else RenderEmpty();
+        }
+
+        void SwitchLanguage(string code)
+        {
+            L.Override = code;
+            AdminStore.Save(devices, code);
+            Text = L.T("KidGuard Super-Admin — Remote Management Console", "KidGuard Суперадминистратор — удалённое управление всеми ПК", "KidGuard Суперадміністратор — віддалене керування всіма ПК");
+            lblBrand.Text = L.T("🛡 Super-Admin", "🛡 Суперадмин", "🛡 Суперадмін");
+            lblSub.Text = L.T("Manage all KidGuard PCs", "Управление всеми ПК KidGuard", "Керування всіма ПК KidGuard");
+            bAdd.Text = L.T("➕  Pair PC (QR)", "➕  Подключить ПК (QR)", "➕  Підключити ПК (QR)");
+            bSyncAll.Text = L.T("🔄  Sync all PCs", "🔄  Синхронизировать все", "🔄  Синхронізувати всі");
+            lblConn.Text = L.T("Connected PCs:", "Подключённые компьютеры:", "Підключені комп’ютери:");
+            statusBar.Text = L.T("Ready. Select a PC on the left or pair a new one via QR code.", "Готово. Выберите компьютер слева или подключите новый по QR-коду.", "Готово. Оберіть комп’ютер ліворуч або підключіть новий за QR-кодом.");
+            foreach (Control b in langBar.Controls)
+                if (b is Button && b.Tag is string)
+                {
+                    bool on = (string)b.Tag == code;
+                    b.BackColor = on ? Theme.Accent : Theme.SideHover;
+                    b.Font = Theme.F(9.5f, on ? FontStyle.Bold : FontStyle.Regular);
+                }
+            RenderSelected();
         }
 
         public void InjectDemoState(string devId, RemoteStateDto st)
@@ -236,13 +287,11 @@ namespace KidGuard
         {
             rightPanel.Controls.Clear();
             var col = Theme.Column();
-            col.Controls.Add(Theme.Title("Добро пожаловать в панель Суперадминистратора"));
-            col.Controls.Add(Theme.Para(
-                "Здесь вы можете управлять любыми настройками на всех детских компьютерах с установленным KidGuard — " +
-                "как по домашнему Wi-Fi, так и через интернет.\n\n" +
-                "Чтобы добавить компьютер:\n" +
-                "1. На детском компьютере откройте KidGuard → «Удалённый доступ» → «QR-код для суперадминистратора».\n" +
-                "2. Нажмите слева «➕ Подключить ПК (QR)» и вставьте скопированный код (подключение одноразовое).", 760));
+            col.Controls.Add(Theme.Title(L.T("Welcome to Super-Admin Console", "Добро пожаловать в панель Суперадминистратора", "Вітаємо в панелі Суперадміністратора")));
+            col.Controls.Add(Theme.Para(L.T(
+                "Manage any setting on all installed KidGuard child PCs — over local Wi-Fi or the Internet.\n\nTo add a PC:\n1. On the child's PC open KidGuard → Remote Access → QR Code for Super-Admin.\n2. Click '➕ Pair PC (QR)' on the left and paste the one-time code.",
+                "Здесь вы можете управлять любыми настройками на всех детских компьютерах с установленным KidGuard — как по домашнему Wi-Fi, так и через интернет.\n\nЧтобы добавить компьютер:\n1. На детском компьютере откройте KidGuard → «Удалённый доступ» → «QR-код для суперадминистратора».\n2. Нажмите слева «➕ Подключить ПК (QR)» и вставьте скопированный код (подключение одноразовое).",
+                "Тут ви можете керувати будь-якими налаштуваннями на всіх дитячих комп’ютерах із KidGuard — через Wi-Fi або Інтернет.\n\nЩоб додати ПК:\n1. На ПК дитини відкрийте KidGuard → «Віддалений доступ» → «QR-код для суперадміністратора».\n2. Натисніть ліворуч «➕ Підключити ПК (QR)» та вставте одноразовий код."), 760));
             rightPanel.Controls.Add(col);
         }
 
@@ -461,14 +510,14 @@ namespace KidGuard
             var tp = new TabPage(L.T("🎮 Apps (", "🎮 Программы (", "🎮 Програми (") + st.apps.Count + ")");
             tp.BackColor = Theme.Bg;
             var bar = Theme.Row();
-            Button bPop = Theme.Primary("⭐ Добавить популярные…");
-            Button bBlk = Theme.Danger("⛔ Запретить");
-            Button bSch = Theme.Secondary("🕒 По расписанию");
-            Button bAlw = Theme.Success("✅ Разрешить");
-            Button bDel = Theme.Secondary("🗑 Удалить");
+            Button bPop = Theme.Primary(L.T("⭐ Add popular…", "⭐ Добавить популярные…", "⭐ Додати популярні…"));
+            Button bBlk = Theme.Danger(L.T("⛔ Block", "⛔ Запретить", "⛔ Заборонити"));
+            Button bSch = Theme.Secondary(L.T("🕒 By schedule", "🕒 По расписанию", "🕒 За розкладом"));
+            Button bAlw = Theme.Success(L.T("✅ Allow", "✅ Разрешить", "✅ Дозволити"));
+            Button bDel = Theme.Secondary(L.T("🗑 Remove", "🗑 Удалить", "🗑 Видалити"));
             bar.Controls.AddRange(new Control[] { bPop, bBlk, bSch, bAlw, bDel });
 
-            var lv = Theme.List(new[] { "Программа", "Режим", "Файлы / подпись" }, new[] { 260, 220, 360 });
+            var lv = Theme.List(L.En ? new[] { "Program", "Mode", "Files / signature" } : L.Uk ? new[] { "Програма", "Режим", "Файли / підпис" } : new[] { "Программа", "Режим", "Файлы / подпись" }, new[] { 260, 220, 360 });
             Action fill = delegate
             {
                 lv.Items.Clear();
@@ -526,11 +575,11 @@ namespace KidGuard
             var checks = new Dictionary<string, CheckBox>();
             foreach (SiteCategory cat in Catalog.SiteCategories)
             {
-                var cb = new CheckBox { Text = cat.Name + " (" + cat.Domains.Length + ")", Checked = !st.disabledSiteCategories.Contains(cat.Id), AutoSize = true, Margin = new Padding(0, 0, Theme.S(12), Theme.S(4)) };
+                var cb = new CheckBox { Text = cat.DisplayName + " (" + cat.Domains.Length + ")", UseMnemonic = false, Checked = !st.disabledSiteCategories.Contains(cat.Id), AutoSize = true, Margin = new Padding(0, 0, Theme.S(12), Theme.S(4)) };
                 checks[cat.Id] = cb;
                 catRow.Controls.Add(cb);
             }
-            Button bSaveCats = Theme.Primary("💾 Применить категории базы");
+            Button bSaveCats = Theme.Primary(L.T("💾 Apply database categories", "💾 Применить категории базы", "💾 Застосувати категорії бази"));
             bSaveCats.Click += delegate
             {
                 var dis = checks.Where(kv => !kv.Value.Checked).Select(kv => kv.Key).ToList();
@@ -579,12 +628,12 @@ namespace KidGuard
             var tp = new TabPage(L.T("🕒 Schedule", "🕒 Расписание", "🕒 Розклад"));
             tp.BackColor = Theme.Bg;
             var bar = Theme.Row();
-            Button bAlw = Theme.Primary("➕ Разрешить время");
-            Button bBlk = Theme.Danger("⛔ Запретить время");
-            Button bDel = Theme.Secondary("🗑 Удалить");
+            Button bAlw = Theme.Primary(L.T("➕ Allow time", "➕ Разрешить время", "➕ Дозволити час"));
+            Button bBlk = Theme.Danger(L.T("⛔ Block time", "⛔ Запретить время", "⛔ Заборонити час"));
+            Button bDel = Theme.Secondary(L.T("🗑 Remove", "🗑 Удалить", "🗑 Видалити"));
             bar.Controls.AddRange(new Control[] { bAlw, bBlk, bDel });
 
-            var lv = Theme.List(new[] { "Действие", "Дни недели", "Время" }, new[] { 280, 260, 260 });
+            var lv = Theme.List(L.En ? new[] { "Action", "Days", "Time" } : L.Uk ? new[] { "Дія", "Дні тижня", "Час" } : new[] { "Действие", "Дни недели", "Время" }, new[] { 280, 260, 260 });
             foreach (TimeSlotDto s in st.schedule)
             {
                 TimeSlot ts = DtoMapper.FromDto(s);
@@ -644,24 +693,26 @@ namespace KidGuard
             var col = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(Theme.S(14)) };
             tp.Controls.Add(col);
 
-            col.Controls.Add(Theme.H2("Параметры контроля на «" + dev.Name + "»"));
+            col.Controls.Add(Theme.H2(L.T("Control settings on ", "Параметры контроля на ", "Параметри контролю на ") + dev.Name));
             var tbName = new TextBox { Text = st.deviceName, Width = Theme.S(360) };
-            col.Controls.Add(new Label { Text = "Имя компьютера:", AutoSize = true }); col.Controls.Add(tbName);
-            var cbWasd = new CheckBox { Text = "Распознавание игр по клавишам WASD", Checked = st.wasdEnabled, AutoSize = true, Margin = new Padding(0, Theme.S(8), 0, Theme.S(4)) };
-            var cbDoh = new CheckBox { Text = "Запрещать «защищённый DNS» в браузерах", Checked = st.blockDoh, AutoSize = true };
-            var cbWarn = new CheckBox { Text = "Предупреждать за 5 минут до конца игрового времени", Checked = st.warnBeforeEnd, AutoSize = true };
+            col.Controls.Add(new Label { Text = L.T("PC name:", "Имя компьютера:", "Назва комп’ютера:"), AutoSize = true }); col.Controls.Add(tbName);
+            var cbWasd = new CheckBox { Text = L.T("WASD anti-bypass game detection", "Распознавание игр по клавишам WASD", "Розпізнавання ігор за клавішами WASD"), Checked = st.wasdEnabled, AutoSize = true, Margin = new Padding(0, Theme.S(8), 0, Theme.S(4)) };
+            var cbDoh = new CheckBox { Text = L.T("Block browser Secure DNS (DoH)", "Запрещать «защищённый DNS» в браузерах", "Заборонити «захищений DNS» у браузерах"), Checked = st.blockDoh, AutoSize = true };
+            var cbWarn = new CheckBox { Text = L.T("Warn 5 minutes before play time ends", "Предупреждать за 5 минут до конца игрового времени", "Попереджати за 5 хв до кінця ігрового часу"), Checked = st.warnBeforeEnd, AutoSize = true };
             col.Controls.AddRange(new Control[] { cbWasd, cbDoh, cbWarn });
 
             var cbSens = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = Theme.S(360) };
-            cbSens.Items.AddRange(new object[] { "Низкая чувствительность WASD", "Средняя чувствительность WASD", "Высокая чувствительность WASD" });
+            cbSens.Items.AddRange(L.En ? new object[] { "Low WASD sensitivity", "Medium WASD sensitivity", "High WASD sensitivity" }
+                : L.Uk ? new object[] { "Низька чутливість WASD", "Середня чутливість WASD", "Висока чутливість WASD" }
+                : new object[] { "Низкая чувствительность WASD", "Средняя чувствительность WASD", "Высокая чувствительность WASD" });
             cbSens.SelectedIndex = Math.Max(0, Math.Min(2, st.wasdSensitivity));
             col.Controls.Add(cbSens);
 
-            col.Controls.Add(new Label { Text = "Relay URL (для синхронизации через интернет):", AutoSize = true, Margin = new Padding(0, Theme.S(8), 0, 0) });
+            col.Controls.Add(new Label { Text = L.T("Relay URL (for Internet sync):", "Relay URL (для синхронизации через интернет):", "Relay URL (для синхронізації через Інтернет):"), AutoSize = true, Margin = new Padding(0, Theme.S(8), 0, 0) });
             var tbRelay = new TextBox { Text = st.relayUrl ?? "", Width = Theme.S(480) };
             col.Controls.Add(tbRelay);
 
-            Button bSave = Theme.Primary("💾 Сохранить настройки на ПК");
+            Button bSave = Theme.Primary(L.T("💾 Save settings to PC", "💾 Сохранить настройки на ПК", "💾 Зберегти налаштування на ПК"));
             bSave.Click += delegate
             {
                 SendCommand(dev, new Dictionary<string, object>
@@ -718,27 +769,28 @@ namespace KidGuard
         readonly Label status;
         readonly Button ok;
 
-        public PairDeviceDialog() : base("Подключение компьютера (одноразовый QR-код)")
+        public PairDeviceDialog() : base(L.T("Pair Child PC (One-Time QR Code)", "Подключение компьютера (одноразовый QR-код)", "Підключення комп’ютера (одноразовий QR-код)"))
         {
             var col = Theme.Column();
             Controls.Add(col);
-            col.Controls.Add(Theme.Title("Подключить компьютер ребёнка"));
-            col.Controls.Add(Theme.Hint("На детском ПК откройте KidGuard → «Удалённый доступ» → создайте одноразовый QR-код для суперадминистратора " +
-                                        "и нажмите «Скопировать код» (или отсканируйте QR). Вставьте полученный код ниже:", 560));
+            col.Controls.Add(Theme.Title(L.T("Pair a Child's PC", "Подключить компьютер ребёнка", "Підключити комп’ютер дитини")));
+            col.Controls.Add(Theme.Hint(L.T("On the child's PC open KidGuard → Remote Access → generate a one-time QR code for Super-Admin, click Copy pairing code, and paste it below:",
+                "На детском ПК откройте KidGuard → «Удалённый доступ» → создайте одноразовый QR-код для суперадминистратора и нажмите «Скопировать код». Вставьте полученный код ниже:",
+                "На дитячому ПК відкрийте KidGuard → «Віддалений доступ» → створіть одноразовий QR-код для суперадміністратора та натисніть «Скопіювати код». Вставте код нижче:"), 560));
 
             qrInput = new TextBox { Multiline = true, Width = Theme.S(560), Height = Theme.S(110), Font = Theme.F(10), ScrollBars = ScrollBars.Vertical };
             col.Controls.Add(qrInput);
 
-            col.Controls.Add(new Label { Text = "Как подписать это рабочее место (будет видно в журнале):", AutoSize = true, Margin = new Padding(0, Theme.S(8), 0, Theme.S(2)) });
-            adminName = new TextBox { Text = "Суперадминистратор (" + Environment.MachineName + ")", Width = Theme.S(420) };
+            col.Controls.Add(new Label { Text = L.T("Label for this admin workstation:", "Как подписать это рабочее место (будет видно в журнале):", "Назва цього робочого місця (видна в журналі):"), AutoSize = true, Margin = new Padding(0, Theme.S(8), 0, Theme.S(2)) });
+            adminName = new TextBox { Text = L.T("Super-Admin (", "Суперадминистратор (", "Суперадміністратор (") + Environment.MachineName + ")", Width = Theme.S(420) };
             col.Controls.Add(adminName);
 
             status = Theme.Para("", 560, Theme.Muted);
             col.Controls.Add(status);
 
             var row = Theme.Row(); row.Dock = DockStyle.None;
-            ok = Theme.Success("🔗  Подключить (Wi-Fi / Интернет)");
-            Button cancel = Theme.Secondary("Отмена");
+            ok = Theme.Success(L.T("🔗  Connect (Wi-Fi / Internet)", "🔗  Подключить (Wi-Fi / Интернет)", "🔗  Підключити (Wi-Fi / Інтернет)"));
+            Button cancel = Theme.Secondary(L.T("Cancel", "Отмена", "Скасувати"));
             ok.Click += delegate { DoPair(); };
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; };
             row.Controls.Add(ok); row.Controls.Add(cancel);
